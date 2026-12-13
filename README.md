@@ -330,4 +330,7 @@ docs/images/                README screenshots
 
 ## License
 
-TBD.
+GhostDeck is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE):
+
+- **Free** for personal, hobby, educational, charitable, and government use — including modifying and distributing it, with or without changes.
+- **Commercial use** (e.g. by a company, or inside a commercial product/service) requires a commercial license. Contact: **ghostmaster75@gmail.com**

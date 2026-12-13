@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>ghost-deck-helper</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="System.IO.Ports" Version="11.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GhostDeck.Contracts\GhostDeck.Contracts.csproj" />
+  </ItemGroup>
+  <Target Name="CopyHelperToAgent" AfterTargets="Build">
+    <PropertyGroup>
+      <AgentOutDir>..\GhostDeck.Agent\bin\$(Configuration)\$(TargetFramework)\</AgentOutDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(AgentOutDir)" Condition="!Exists('$(AgentOutDir)')" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(AgentOutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <!--
+    Same workaround as GhostDeck.Agent.csproj: a self-contained publish copies
+    System.Threading.AccessControl 10.0.0.0 from the .NET 10 runtime pack, but the
+    Agent (via the Telemetry plugin / LHM 0.9.7-pre794) needs 11.0.0.0. Agent and Helper
+    share one publish folder, so if the Helper is published AFTER the Agent it would
+    downgrade the shared DLL back to 10.0.0.0 and break telemetry. Keeping 11.0.0.0 here
+    makes the publish order irrelevant. (The Helper itself never loads this assembly.)
+  -->
+  <Target Name="FixAccessControlVersion" AfterTargets="Publish">
+    <PropertyGroup>
+      <_AccessControlSrc>$(NuGetPackageRoot)system.threading.accesscontrol\11.0.0\runtimes\win\lib\net10.0\System.Threading.AccessControl.dll</_AccessControlSrc>
+    </PropertyGroup>
+    <Copy SourceFiles="$(_AccessControlSrc)" DestinationFolder="$(PublishDir)" OverwriteReadOnlyFiles="true" Condition="Exists('$(_AccessControlSrc)')" />
+  </Target>
+</Project>

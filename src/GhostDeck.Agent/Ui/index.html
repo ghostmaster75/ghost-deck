@@ -1,0 +1,1714 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ghost-deck — WT32-SC01 LVGL Studio</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(17, 24, 39, 0.72);
+      --panel-solid: #111827;
+      --panel2: #0b1220;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.3);
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent2: #818cf8;
+      --ok: #34d399;
+      --warn: #f59e0b;
+      --danger: #f87171;
+      --radius: 14px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; color: var(--text); padding: 18px;
+      background:
+        radial-gradient(1200px 600px at 15% -10%, rgba(56, 189, 248, 0.10), transparent 60%),
+        radial-gradient(1000px 500px at 110% 10%, rgba(129, 140, 248, 0.10), transparent 55%),
+        var(--bg);
+      background-attachment: fixed;
+    }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: #24304a; border-radius: 8px; border: 2px solid var(--bg); }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;
+      border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px;
+    }
+    .brand h2 {
+      margin: 0; font-size: 20px; letter-spacing: .2px;
+      background: linear-gradient(90deg, #e2e8f0, #7dd3fc 55%, #a5b4fc);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .brand small { color: var(--muted); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 9px 15px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--text); cursor: pointer; font-size: 13px; font-weight: 600;
+      backdrop-filter: blur(8px); transition: all .15s ease;
+    }
+    .tab-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #38bdf8); border-color: #38bdf8; color: #fff;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.35);
+    }
+    .badge {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(6, 78, 59, 0.6); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .studio-grid { display: grid; grid-template-columns: 540px 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 1140px) { .studio-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px; margin-bottom: 18px; box-shadow: var(--shadow); backdrop-filter: blur(10px);
+    }
+    .card h3 { margin: 0 0 12px; font-size: 15px; letter-spacing: .3px; }
+
+    .lvgl-stage {
+      width: 480px; max-width: 100%; height: 320px;
+      background:
+        radial-gradient(400px 200px at 50% 0%, rgba(56, 189, 248, 0.06), transparent 70%),
+        #020617;
+      border-radius: 4px; outline: 3px solid #26334d;
+      padding: 8px; display: grid; gap: 8px; position: relative;
+      touch-action: none;
+      box-shadow: inset 0 2px 18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(56, 189, 248, 0.08);
+    }
+
+    .lv-widget {
+      padding: 8px; display: grid;
+      grid-template-columns: 1fr; grid-template-rows: 1fr;
+      position: relative; cursor: grab; overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: transform .12s ease, box-shadow .12s ease, outline-color .12s ease;
+    }
+    .lv-widget:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.08); }
+    .lv-widget:active { cursor: grabbing; }
+    .lv-widget.selected {
+      outline: 2px solid var(--accent);
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18), 0 8px 22px rgba(0, 0, 0, 0.5);
+      z-index: 5;
+    }
+    .lv-widget.dragging-card { opacity: 0.35; z-index: 10; }
+
+    .lv-kind-lv_btn { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 4px 0 rgba(0,0,0,0.45), 0 8px 18px rgba(0,0,0,0.35); }
+    .lv-kind-lv_btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 1px 0 rgba(0,0,0,0.45); }
+
+    .lv-header {
+      position: absolute; top: 5px; left: 7px; right: 7px;
+      font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+      opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      pointer-events: none; z-index: 3;
+    }
+
+    .lv-layer {
+      grid-column: 1; grid-row: 1;
+      display: flex; flex-direction: column;
+      width: 100%; height: 100%;
+      pointer-events: none; z-index: 2;
+    }
+
+    .lv-icon-img { object-fit: contain; border-radius: 6px; }
+    .lv-svg-icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .lv-caption { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; line-height: 1.1; }
+    .lv-val { font-weight: 800; line-height: 1.1; letter-spacing: -.01em; }
+    .lv-unit { font-size: 0.62em; font-weight: 700; opacity: 0.72; margin-left: 2px; }
+
+    .lv-bar-track { width: 100%; height: 10px; background: rgba(15,23,42,0.85); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; overflow: hidden; margin-top: 4px; }
+    .lv-bar-indic { height: 100%; transition: width .25s ease; box-shadow: 0 0 10px currentColor; }
+
+    .lv-arc-wrap { position: relative; width: 54px; height: 54px; display: flex; align-items: center; justify-content: center; }
+    .lv-arc-ring {
+      width: 54px; height: 54px; border-radius: 50%;
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+      position: absolute; inset: 0;
+    }
+    .lv-arc-txt { position: relative; font-weight: 800; z-index: 2; }
+
+    .lv-led-dot { width: 18px; height: 18px; border-radius: 50%; }
+
+    .resize-handle {
+      position: absolute; right: 3px; bottom: 3px; width: 16px; height: 16px;
+      cursor: nwse-resize; display: flex; align-items: flex-end; justify-content: flex-end;
+      font-size: 11px; opacity: 0.55; z-index: 6; transition: opacity .12s ease;
+    }
+    .resize-handle:hover { opacity: 1; }
+
+    #dragGhost {
+      position: fixed; pointer-events: none; z-index: 9999;
+      padding: 8px 12px; border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8); color: #fff;
+      font-size: 12px; font-weight: 700; display: none; align-items: center; gap: 8px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+    }
+    #dragGhost .ghost-kind { font-size: 10px; opacity: 0.85; text-transform: uppercase; letter-spacing: .05em; }
+
+    .drop-indicator {
+      position: absolute; pointer-events: none; z-index: 8; border-radius: 12px; display: none;
+      transition: left .05s linear, top .05s linear, width .05s linear, height .05s linear;
+    }
+    .drop-indicator.move {
+      border: 2px dashed var(--accent); background: rgba(56, 189, 248, 0.12);
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.08), inset 0 0 22px rgba(56, 189, 248, 0.12);
+    }
+    .drop-indicator.swap {
+      border: 2px dashed var(--warn); background: rgba(245, 158, 11, 0.14);
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.10), inset 0 0 22px rgba(245, 158, 11, 0.14);
+    }
+
+    #toastWrap { position: fixed; right: 18px; bottom: 18px; z-index: 10000; display: flex; flex-direction: column; gap: 8px; }
+    .toast {
+      padding: 11px 15px; border-radius: 11px; font-size: 13px; font-weight: 600; color: #fff;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5); animation: toastIn .25s ease; max-width: 340px; line-height: 1.35;
+    }
+    .toast.ok { background: linear-gradient(135deg, #059669, #10b981); }
+    .toast.err { background: linear-gradient(135deg, #dc2626, #ef4444); }
+    .toast.info { background: linear-gradient(135deg, #0284c7, #38bdf8); }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+    button {
+      background: #1e293b; color: var(--text); border: 1px solid #334155; padding: 8px 13px;
+      border-radius: 9px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all .15s ease;
+    }
+    button:hover { border-color: var(--accent); transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    button.primary { background: linear-gradient(135deg, #0284c7, #38bdf8); border-color: #0284c7; color: #fff; box-shadow: 0 6px 16px rgba(56,189,248,0.3); }
+    button.primary:hover { box-shadow: 0 8px 20px rgba(56,189,248,0.45); }
+
+    /* ---- Modali (action routes + hotkey recorder) ---- */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(2, 6, 16, 0.72);
+      backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; z-index: 1000;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: var(--panel-solid); border: 1px solid var(--border-strong); border-radius: var(--radius);
+      box-shadow: var(--shadow); padding: 18px 20px; width: min(480px, 92vw);
+    }
+    .modal-box h3 { margin: 0 0 14px; font-size: 15px; }
+    .modal-box .mrow { margin-bottom: 10px; }
+    .modal-box label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
+    .modal-box input[type="text"], .modal-box select {
+      width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 9px; font-size: 13px;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    #hkDisplay {
+      min-height: 64px; display: flex; align-items: center; justify-content: center;
+      background: var(--panel2); border: 1px dashed var(--border-strong); border-radius: 10px;
+      font-size: 22px; font-weight: 600; color: var(--accent); letter-spacing: .03em; margin-bottom: 8px;
+      padding: 10px; text-align: center; word-break: break-all;
+    }
+    .hk-hint { font-size: 11px; color: var(--muted); text-align: center; margin: 0 0 4px; }
+    .route-actions-cell { white-space: nowrap; }
+    .route-actions-cell button { padding: 3px 8px; font-size: 11px; margin-left: 4px; }
+    button.danger { background: linear-gradient(135deg, #7f1d1d, #b91c1c); border-color: #ef4444; }
+
+    input, select {
+      background: var(--panel2); color: var(--text); border: 1px solid #334155; padding: 7px 9px;
+      border-radius: 8px; font-size: 12px; width: 100%; transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18); }
+    input[type="color"] { padding: 2px; height: 34px; cursor: pointer; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 12px; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; letter-spacing: .02em; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: .06em; }
+    .hidden { display: none; }
+    .switch-row { display: flex; align-items: center; gap: 8px; margin: 9px 0; }
+    .switch-row input[type="checkbox"] { width: auto; transform: scale(1.25); accent-color: var(--accent); }
+    .section-sub {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--accent);
+      margin: 14px 0 8px; border-top: 1px solid var(--border); padding-top: 10px;
+    }
+    .hint {
+      font-size: 12px; color: var(--muted); background: rgba(56, 189, 248, 0.07);
+      border: 1px dashed rgba(56, 189, 248, 0.3); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; line-height: 1.4;
+    }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .pal-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .pal-chip {
+      display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--panel2); color: var(--text);
+      font-size: 12px; font-weight: 600; cursor: pointer; transition: all .15s ease;
+    }
+    .pal-chip:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+    .pal-chip .sw { display: inline-flex; }
+    .pal-chip .sw i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-left: -4px; border: 1px solid rgba(255,255,255,0.25); }
+    .pal-chip .sw i:first-child { margin-left: 0; }
+  </style>
+</head>
+<body>
+  <div id="dragGhost"></div>
+  <div id="toastWrap"></div>
+
+  <header>
+    <div class="brand">
+      <h2>ghost-deck — WT32-SC01 LVGL Studio</h2>
+      <small>Deck Builder in tempo reale • Drag &amp; Drop di precisione • Swap / Spostamento automatico • LVGL Widgets</small>
+    </div>
+    <div class="tabs">
+      <button id="tabDashBtn" class="tab-btn active" onclick="switchTab('dash')">Deck Builder</button>
+      <button id="tabAppsBtn" class="tab-btn" onclick="switchTab('apps')">Installed Apps &amp; Icons</button>
+      <button id="tabSettingsBtn" class="tab-btn" onclick="switchTab('settings')">Settings (Knobs, Device, Routes)</button>
+    </div>
+    <div id="statusBadge" class="badge">Connecting...</div>
+  </header>
+
+  <div id="tabDash">
+    <div class="studio-grid">
+      <div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap">
+            <div>
+              <label>Deck Page</label>
+              <select id="pageSelect" onchange="onPageChange()" style="width:220px"></select>
+            </div>
+            <div class="toolbar" style="margin-top:14px">
+              <button onclick="addNewPage()">+ Page</button>
+              <button class="danger" onclick="deleteCurrentPage()">Del</button>
+              <button class="primary" onclick="saveCurrentLayout()">Save Layout</button>
+            </div>
+          </div>
+
+          <div id="stage" class="lvgl-stage">
+            <div id="dropIndicator" class="drop-indicator"></div>
+          </div>
+          <small style="display:block;margin-top:8px;color:var(--muted)">Trascina una card per spostarla (o per scambiarla con un'altra) • Trascina l'angolo in basso a destra per ridimensionarla • Click su lv_btn per testare l'azione • Frecce ← ↑ → ↓ spostano il widget selezionato • Ctrl+Z / Ctrl+Y annulla e ripete.</small>
+
+          <div id="knobsBar" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>Widget Inspector (LVGL)</h3>
+          <div id="noSelHint" class="hint">Nessun widget selezionato: clicca una card sul palco oppure crea un nuovo widget. <strong>Le modifiche ora sono in tempo reale</strong>, non serve premere Apply.</div>
+
+          <div class="section-sub" style="margin-top:0;border-top:none;padding-top:0">Identità</div>
+          <div class="row">
+            <div><label>Widget ID</label><input id="edId" oninput="onIdInput()" /></div>
+            <div>
+              <label>LVGL Widget</label>
+              <select id="edKind" onchange="applyKindVisibility(); liveUpdate();">
+                <option value="lv_btn">lv_btn (Deck Key)</option>
+                <option value="lv_bar">lv_bar (Progress Bar)</option>
+                <option value="lv_arc">lv_arc (Radial Gauge)</option>
+                <option value="lv_label">lv_label (Value / Clock)</option>
+                <option value="lv_led">lv_led (Status Indicator)</option>
+              </select>
+            </div>
+            <div><label>Header Label (vuoto = nascosto)</label><input id="edLabel" placeholder="Etichetta superiore" oninput="liveUpdate()" /></div>
+          </div>
+
+          <div class="section-sub">Aspetto</div>
+          <div class="row">
+            <div><label>Colore SFondo</label><input id="edColor" type="color" value="#1e293b" oninput="liveUpdate()" /></div>
+            <div><label>Accent</label><input id="edAccentColor" type="color" value="#38bdf8" oninput="liveUpdate()" /></div>
+            <div>
+              <label>Colore Testo</label>
+              <input id="edTextColor" type="color" value="#f8fafc" oninput="onTextColorInput()" />
+              <label style="display:flex;align-items:center;gap:6px;margin-top:6px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:11px">
+                <input type="checkbox" id="edAutoContrast" checked style="width:auto;accent-color:var(--accent)" onchange="liveUpdate()" /> Auto-contrasto
+              </label>
+            </div>
+            <div><label>Raggio (px)</label><input id="edRadius" type="number" min="0" max="40" value="10" oninput="liveUpdate()" /></div>
+          </div>
+
+          <div class="section-sub">Palette Semantica</div>
+          <div class="pal-row" id="palRow"></div>
+          <div class="toolbar">
+            <button onclick="applyPaletteToAll()">Applica a tutti i widget</button>
+          </div>
+
+          <div class="section-sub">Testo &amp; Font</div>
+          <div class="row">
+            <div id="btnCaptionWrap"><label>Testo / Caption</label><input id="edCaption" placeholder="es. MUTE MIC" oninput="liveUpdate()" /></div>
+            <div id="sensorSelectWrap" class="hidden"><label>Sensore</label><select id="edStateKey" onchange="onSensorChange(); liveUpdate();"></select></div>
+            <div id="sensorUnitWrap" class="hidden"><label>Unità</label><input id="edUnit" placeholder="% / °C / W / RPM" oninput="liveUpdate()" /></div>
+            <div><label>Dimensione Font (px)</label><input id="edFontSize" type="number" min="9" max="64" value="15" oninput="liveUpdate()" /></div>
+            <div>
+              <label>Testo X</label>
+              <select id="edTextAlignX" onchange="liveUpdate()">
+                <option value="left">Left</option>
+                <option value="center" selected>Center</option>
+                <option value="right">Right</option>
+              </select>
+            </div>
+            <div>
+              <label>Testo Y</label>
+              <select id="edTextAlignY" onchange="liveUpdate()">
+                <option value="top">Top</option>
+                <option value="center">Center</option>
+                <option value="bottom" selected>Bottom</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="btnIconSection">
+            <div class="section-sub">Icona &amp; Azione</div>
+            <div class="row">
+              <div>
+                <label>Icona Preset</label>
+                <select id="edIconKey" onchange="onIconKeyChange(); liveUpdate();">
+                  <option value="">(Nessuna / Custom)</option>
+                  <option value="play">Play / Pause</option>
+                  <option value="next">Next Track</option>
+                  <option value="mute">Mute Audio</option>
+                  <option value="bolt">Bolt / Trigger</option>
+                  <option value="app">App Window</option>
+                  <option value="terminal">Terminal / Shell</option>
+                </select>
+              </div>
+              <div><label>Icona Size (px)</label><input id="edIconSize" type="number" min="14" max="96" value="32" oninput="liveUpdate()" /></div>
+              <div>
+                <label>Icona X</label>
+                <select id="edIconAlignX" onchange="liveUpdate()">
+                  <option value="left">Left</option>
+                  <option value="center" selected>Center</option>
+                  <option value="right">Right</option>
+                </select>
+              </div>
+              <div>
+                <label>Icona Y</label>
+                <select id="edIconAlignY" onchange="liveUpdate()">
+                  <option value="top">Top</option>
+                  <option value="center" selected>Center</option>
+                  <option value="bottom">Bottom</option>
+                </select>
+              </div>
+            </div>
+            <div class="row">
+              <div><label>Route Azione</label><select id="edRouteKey" onchange="liveUpdate()"></select></div>
+            </div>
+          </div>
+
+          <div id="sensorRangeRow" class="row hidden">
+            <div><label>Min</label><input id="edMin" type="number" value="0" oninput="liveUpdate()" /></div>
+            <div><label>Max</label><input id="edMax" type="number" value="100" oninput="liveUpdate()" /></div>
+          </div>
+
+          <div class="section-sub">Posizione &amp; Dimensione nella Griglia</div>
+          <div class="row">
+            <div><label>Col</label><input id="edCol" type="number" min="0" max="7" value="0" oninput="liveUpdate()" /></div>
+            <div><label>Row</label><input id="edRow" type="number" min="0" max="7" value="0" oninput="liveUpdate()" /></div>
+            <div><label>ColSpan</label><input id="edColSpan" type="number" min="1" max="4" value="1" oninput="liveUpdate()" /></div>
+            <div><label>RowSpan</label><input id="edRowSpan" type="number" min="1" max="3" value="1" oninput="liveUpdate()" /></div>
+          </div>
+
+          <div class="toolbar" style="margin-top:6px">
+            <button class="primary" onclick="newWidget()">+ New Widget</button>
+            <button onclick="duplicateSelectedWidget()">Duplica</button>
+            <button onclick="undoChange()" title="Annulla (Ctrl+Z)">↶ Undo</button>
+            <button onclick="redoChange()" title="Ripeti (Ctrl+Y)">↷ Redo</button>
+            <button class="danger" onclick="removeSelectedWidget()">Remove</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tabApps" class="hidden">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap">
+        <div>
+          <h3 style="margin:0">Scanned Installed Programs &amp; Extracted Icons</h3>
+          <small style="color:var(--muted)">Crea al volo un tasto <code>lv_btn</code> con lancio programma e icona estratta dall'eseguibile.</small>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="appSearch" placeholder="Filter apps..." oninput="renderAppsTable()" style="width:200px" />
+          <button class="primary" onclick="rescanApps()">Rescan Programs</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Icon</th><th>Program</th><th>Executable</th><th>Action</th></tr></thead>
+        <tbody id="appsTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tabSettings" class="hidden">
+    <div class="studio-grid">
+      <div>
+        <div class="card">
+          <h3 style="margin-top:0">Physical Knobs (Off by default)</h3>
+          <div class="switch-row"><input type="checkbox" id="cfgKnobsEnabled" /><label for="cfgKnobsEnabled" style="margin:0;color:var(--text);font-size:13px">Enable Physical Knobs</label></div>
+          <div class="switch-row"><input type="checkbox" id="cfgKnob1Enabled" /><label for="cfgKnob1Enabled" style="margin:0;color:var(--text);font-size:13px">Enable Knob 1</label></div>
+          <div class="switch-row"><input type="checkbox" id="cfgKnob2Enabled" /><label for="cfgKnob2Enabled" style="margin:0;color:var(--text);font-size:13px">Enable Knob 2</label></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0">Associate WT32-SC01 Device</h3>
+          <div class="row">
+            <div><label>Device ID</label><input id="cfgDeviceId" /></div>
+            <div><label>Device Name</label><input id="cfgDeviceName" /></div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Transport</label>
+              <select id="cfgTransport">
+                <option value="auto">auto</option>
+                <option value="serial">serial</option>
+                <option value="websocket">websocket</option>
+                <option value="http">http</option>
+              </select>
+            </div>
+            <div><label>Serial Port</label><select id="cfgSerialPort"></select></div>
+            <div><label>Baud</label><input id="cfgBaudRate" type="number" value="115200" /></div>
+          </div>
+          <div class="row">
+            <div><label>Device IP</label><input id="cfgDeviceIp" /></div>
+            <div><label>Poll (ms)</label><input id="cfgPollMs" type="number" value="1000" /></div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3 style="margin-top:0;display:flex;align-items:center;justify-content:space-between">
+            Action Routes
+            <button class="primary" onclick="openRouteModal(null)">+ Aggiungi rotta</button>
+          </h3>
+          <table>
+            <thead><tr><th>On</th><th>Event Key</th><th>Kind</th><th>Target</th><th>Args</th><th>Azioni</th></tr></thead>
+            <tbody id="routesTableBody"></tbody>
+          </table>
+          <div style="margin-top:12px;display:flex;justify-content:flex-end">
+            <button class="primary" onclick="saveSettings()">Save Settings</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: aggiungi/modifica action route -->
+  <div class="modal-overlay" id="routeModal">
+    <div class="modal-box">
+      <h3 id="routeModalTitle">Nuova rotta</h3>
+      <div class="mrow"><label>Event Key (sorgente:azione)</label><input type="text" id="rmKey" placeholder="tile:la_mia_azione" />
+        <div class="hk-hint" style="margin-top:4px">La sorgente è libera, ma deve corrispondere a ciò che invia il dispositivo: per i tile del deck usa <b>tile</b>, per le manopole <b>knob_1</b> / <b>knob_2</b>. Il firmware invia "sorgente:azione" separati dai due punti.</div>
+      </div>
+      <div class="mrow"><label>Kind</label>
+        <select id="rmKind" onchange="onRouteKindChange()">
+          <option value="volume">volume</option>
+          <option value="media">media</option>
+          <option value="hotkey">hotkey</option>
+          <option value="launch">launch</option>
+          <option value="url">url</option>
+          <option value="shell">shell</option>
+          <option value="log">log</option>
+          <option value="telemetry_refresh">telemetry_refresh</option>
+        </select>
+      </div>
+      <div class="mrow"><label>Target</label>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="rmTarget" style="flex:1" />
+          <button id="rmRecordBtn" style="display:none" onclick="openHotkeyRecorder()">Registra tasti…</button>
+        </div>
+      </div>
+      <div class="mrow"><label>Args (opzionale)</label><input type="text" id="rmArgs" /></div>
+      <div class="mrow"><label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:normal"><input type="checkbox" id="rmEnabled" checked style="width:auto" /> Rotta abilitata</label></div>
+      <div class="modal-actions">
+        <button onclick="closeRouteModal()">Annulla</button>
+        <button class="primary" onclick="saveRouteModal()">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: registrazione hotkey (cattura automatica tasti) -->
+  <div class="modal-overlay" id="hotkeyModal">
+    <div class="modal-box">
+      <h3>Registrazione hotkey</h3>
+      <div id="hkDisplay">Premi una combinazione…</div>
+      <p class="hk-hint">I tasti premuti vengono catturati automaticamente. I soli modificatori non bastano: serve anche un tasto principale.<br>Nota: le scorciatoie di Windows (es. Win+S) vengono gestite dal sistema operativo e possono interrompere la registrazione — il browser non può bloccarle.</p>
+      <div class="modal-actions">
+        <button onclick="closeHotkeyRecorder(false)">Annulla</button>
+        <button class="primary" id="hkOkBtn" disabled onclick="closeHotkeyRecorder(true)">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SVG_ICONS = {
+      play: (sz) => `<svg class="lv-svg-icon" style="width:${sz}px;height:${sz}px" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+      next: (sz) => `<svg class="lv-svg-icon" style="width:${sz}px;height:${sz}px" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>`,
+      mute: (sz) => `<svg class="lv-svg-icon" style="width:${sz}px;height:${sz}px" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
+      bolt: (sz) => `<svg class="lv-svg-icon" style="width:${sz}px;height:${sz}px" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+      app: (sz) => `<svg class="lv-svg-icon" style="width:${sz}px;height:${sz}px" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>`,
+      terminal: (sz) => `<svg class="lv-svg-icon" style="width:${sz}px;height:${sz}px" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`
+    };
+
+    let state = {
+      config: null,
+      pages: [],
+      sensors: [],
+      apps: [],
+      ports: [],
+      values: {},
+      currentPageId: 'main',
+      selectedId: null,
+      selectedIconDataUri: null,
+      drag: null
+    };
+
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function numVal(id, fallback) { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : fallback; }
+    function intVal(id, fallback) { const v = parseInt(document.getElementById(id).value, 10); return Number.isFinite(v) ? v : fallback; }
+
+    function toast(msg, type = 'info', ms = 3200) {
+      const wrap = document.getElementById('toastWrap');
+      const el = document.createElement('div');
+      el.className = 'toast ' + type;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.transition = 'opacity .3s ease';
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 320);
+      }, ms);
+    }
+
+    function mapAlignX(ax) {
+      if (ax === 'left') return 'flex-start';
+      if (ax === 'right') return 'flex-end';
+      return 'center';
+    }
+
+    function mapAlignY(ay) {
+      if (ay === 'top') return 'flex-start';
+      if (ay === 'bottom') return 'flex-end';
+      return 'center';
+    }
+
+    function switchTab(tab) {
+      document.getElementById('tabDash').classList.toggle('hidden', tab !== 'dash');
+      document.getElementById('tabApps').classList.toggle('hidden', tab !== 'apps');
+      document.getElementById('tabSettings').classList.toggle('hidden', tab !== 'settings');
+      document.getElementById('tabDashBtn').classList.toggle('active', tab === 'dash');
+      document.getElementById('tabAppsBtn').classList.toggle('active', tab === 'apps');
+      document.getElementById('tabSettingsBtn').classList.toggle('active', tab === 'settings');
+    }
+
+    async function init() {
+      const res = await fetch('/api/state').then(r => r.json());
+      state.config = res.config;
+      state.pages = res.pages || [];
+      state.sensors = res.sensors || [];
+      state.apps = res.apps || [];
+      state.ports = res.availableSerialPorts || [];
+      if (state.pages.length > 0) state.currentPageId = state.pages[0].pageId;
+
+      const sync = await fetch(`/ui/sync?clientId=webui&pageId=${encodeURIComponent(state.currentPageId)}`).then(r => r.json());
+      state.values = (sync.patch && sync.patch.values) || {};
+
+      document.getElementById('statusBadge').textContent =
+        `Helper: ${res.helperConnected ? 'OK' : 'OFF'} • Serial: ${res.serialActive} • Apps: ${state.apps.length}`;
+
+      populateSelectors();
+      renderPaletteRow();
+      renderAll();
+      pushHistory();
+      updateInspectorHint();
+      if (window.location.pathname.toLowerCase() === '/settings') {
+        switchTab('settings');
+      }
+      connectWs();
+    }
+
+    function currentPage() {
+      return state.pages.find(p => p.pageId === state.currentPageId) || state.pages[0];
+    }
+
+    function populateSelectors() {
+      const pSel = document.getElementById('pageSelect');
+      pSel.innerHTML = state.pages.map(p => `<option value="${p.pageId}" ${p.pageId===state.currentPageId?'selected':''}>${p.title} (${p.pageId})</option>`).join('');
+
+      const sSel = document.getElementById('edStateKey');
+      const byCat = {};
+      for (const s of state.sensors) {
+        const cat = s.category || 'Other';
+        if (!byCat[cat]) byCat[cat] = [];
+        byCat[cat].push(s);
+      }
+      let sHtml = `<option value="">-- none --</option>`;
+      for (const [cat, list] of Object.entries(byCat)) {
+        sHtml += `<optgroup label="${cat}">` + list.map(s =>
+          `<option value="${s.key}" data-unit="${s.unit}" data-min="${s.min}" data-max="${s.max}">${s.label} [${s.unit || 'raw'}]</option>`
+        ).join('') + `</optgroup>`;
+      }
+      sSel.innerHTML = sHtml;
+
+      refreshRouteKeySelect();
+
+      const portSel = document.getElementById('cfgSerialPort');
+      const curPort = (state.config && state.config.device && state.config.device.serialPort) || '';
+      const allPorts = Array.from(new Set(['', curPort, ...state.ports]));
+      portSel.innerHTML = allPorts.map(p => `<option value="${p}" ${p===curPort?'selected':''}>${p || '(none)'}</option>`).join('');
+    }
+
+    function refreshRouteKeySelect() {
+      const rSel = document.getElementById('edRouteKey');
+      const cur = rSel.value;
+      const rKeys = Object.keys((state.config && state.config.routes) || {});
+      rSel.innerHTML = `<option value="">-- none --</option>` + rKeys.map(k => `<option value="${k}">${k}</option>`).join('');
+      if (cur && rKeys.includes(cur)) rSel.value = cur;
+    }
+
+    function applyKindVisibility() {
+      const isBtn = document.getElementById('edKind').value === 'lv_btn';
+      document.getElementById('btnCaptionWrap').classList.toggle('hidden', !isBtn);
+      document.getElementById('sensorSelectWrap').classList.toggle('hidden', isBtn);
+      document.getElementById('sensorUnitWrap').classList.toggle('hidden', isBtn);
+      document.getElementById('btnIconSection').classList.toggle('hidden', !isBtn);
+      document.getElementById('sensorRangeRow').classList.toggle('hidden', isBtn);
+    }
+
+    function onIconKeyChange() {
+      if (document.getElementById('edIconKey').value) {
+        state.selectedIconDataUri = null;
+      }
+    }
+
+    function onSensorChange() {
+      const sel = document.getElementById('edStateKey');
+      const opt = sel.options[sel.selectedIndex];
+      if (opt && opt.dataset.unit !== undefined) {
+        document.getElementById('edUnit').value = opt.dataset.unit;
+        document.getElementById('edMin').value = opt.dataset.min || 0;
+        document.getElementById('edMax').value = opt.dataset.max || 100;
+      }
+    }
+
+    function renderAll() {
+      renderStage();
+      renderKnobsBar();
+      renderAppsTable();
+      renderSettings();
+    }
+
+    function getStageGeometry() {
+      const page = currentPage();
+      const cols = (page && page.cols) || 4;
+      const rows = (page && page.rows) || 3;
+      const stage = document.getElementById('stage');
+      const rect = stage.getBoundingClientRect();
+      const pad = 8, gap = 8;
+      const innerW = rect.width - pad * 2;
+      const innerH = rect.height - pad * 2;
+      const cellW = (innerW - (cols - 1) * gap) / cols;
+      const cellH = (innerH - (rows - 1) * gap) / rows;
+      return { stage, rect, pad, gap, cols, rows, cellW, cellH };
+    }
+
+    function renderStage() {
+      const page = currentPage();
+      const stage = document.getElementById('stage');
+      if (!page) return;
+      const cols = page.cols || 4;
+      const rows = page.rows || 3;
+      stage.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+      stage.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+
+      // subtle grid pattern aligned with cells (helps precise placement)
+      const pad = 8, gap = 8;
+      const innerW = stage.clientWidth - pad * 2;
+      const innerH = stage.clientHeight - pad * 2;
+      const cellW = (innerW - (cols - 1) * gap) / cols;
+      const cellH = (innerH - (rows - 1) * gap) / rows;
+      stage.style.backgroundImage =
+        'linear-gradient(rgba(148,163,184,0.06) 1px, transparent 1px),' +
+        'linear-gradient(90deg, rgba(148,163,184,0.06) 1px, transparent 1px)';
+      stage.style.backgroundSize = `${cellW + gap}px ${cellH + gap}px`;
+      stage.style.backgroundPosition = `${pad}px ${pad}px`;
+
+      // remove only tiles, keep the persistent drop indicator
+      stage.querySelectorAll('.lv-widget').forEach(x => x.remove());
+
+      for (const t of page.tiles) {
+        const el = document.createElement('div');
+        el.dataset.tileId = t.id;
+        el.className = `lv-widget lv-kind-${t.kind} ${state.selectedId === t.id ? 'selected' : ''}`;
+        el.style.background = t.color || '#1e293b';
+        el.style.color = t.textColor || '#f8fafc';
+        el.style.borderRadius = `${t.borderRadius ?? 10}px`;
+        el.style.gridColumn = `${t.col + 1} / span ${t.colSpan}`;
+        el.style.gridRow = `${t.row + 1} / span ${t.rowSpan}`;
+
+        const headerText = (t.label || '').trim();
+        const headerHtml = headerText ? `<div class="lv-header">${headerText}</div>` : '';
+
+        const fontSize = t.fontSize || 15;
+        const iconSize = t.iconSize || 32;
+        const accent = t.accentColor || '#38bdf8';
+
+        const iconLayerStyle = `justify-content:${mapAlignY(t.iconAlignY)};align-items:${mapAlignX(t.iconAlignX)};`;
+        const textLayerStyle = `justify-content:${mapAlignY(t.textAlignY)};align-items:${mapAlignX(t.textAlignX)};text-align:${t.textAlignX || 'center'};`;
+
+        let iconLayerHtml = '';
+        let textLayerHtml = '';
+
+        if (t.kind === 'lv_btn') {
+          if (t.iconDataUri) {
+            iconLayerHtml = `<img class="lv-icon-img" style="width:${iconSize}px;height:${iconSize}px" src="${t.iconDataUri}" alt="" />`;
+          } else if (t.iconKey && SVG_ICONS[t.iconKey]) {
+            iconLayerHtml = `<span style="color:${accent}">${SVG_ICONS[t.iconKey](iconSize)}</span>`;
+          }
+          const cap = (t.caption || '').trim();
+          if (cap) {
+            textLayerHtml = `<span class="lv-caption" style="font-size:${fontSize}px">${cap}</span>`;
+          }
+        } else {
+          const raw = t.stateKey ? state.values[t.stateKey] : undefined;
+          const unitHtml = t.unit ? `<span class="lv-unit">${t.unit}</span>` : '';
+          const valText = raw !== undefined && raw !== null ? `${raw}${unitHtml}` : '--';
+          const num = parseFloat(raw);
+          const span = (t.maxVal || 100) - (t.minVal || 0);
+          const pct = !Number.isNaN(num) && span > 0 ? Math.max(0, Math.min(100, ((num - (t.minVal || 0)) / span) * 100)) : 0;
+
+          if (t.kind === 'lv_bar') {
+            textLayerHtml = `<div style="width:100%"><div class="lv-val" style="font-size:${fontSize}px">${valText}</div><div class="lv-bar-track"><div class="lv-bar-indic" style="width:${pct.toFixed(0)}%;background:${accent};color:${accent}"></div></div></div>`;
+          } else if (t.kind === 'lv_arc') {
+            textLayerHtml = `<div class="lv-arc-wrap"><div class="lv-arc-ring" style="background:conic-gradient(${accent} ${pct.toFixed(0)}%, rgba(255,255,255,0.12) 0%)"></div><span class="lv-arc-txt" style="font-size:${Math.max(10, Math.min(fontSize, 20))}px">${valText}</span></div>`;
+          } else if (t.kind === 'lv_led') {
+            const active = !Number.isNaN(num) && num > 0;
+            iconLayerHtml = `<div class="lv-led-dot" style="background:${active ? accent : '#475569'};box-shadow:0 0 12px ${active ? accent : 'transparent'}"></div>`;
+            textLayerHtml = `<span class="lv-caption" style="font-size:${fontSize}px">${valText}</span>`;
+          } else {
+            textLayerHtml = `<span class="lv-val" style="font-size:${fontSize}px">${valText}</span>`;
+          }
+        }
+
+        el.innerHTML = `
+          ${headerHtml}
+          <div class="lv-layer" style="${iconLayerStyle}">${iconLayerHtml}</div>
+          <div class="lv-layer" style="${textLayerStyle}">${textLayerHtml}</div>
+          <div class="resize-handle" title="Trascina per ridimensionare">↘</div>
+        `;
+
+        el.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          if (e.target.closest('.resize-handle')) return;
+          e.preventDefault();
+          selectWidget(t.id);
+          renderStage();
+          state.drag = {
+            tileId: t.id,
+            startX: e.clientX,
+            startY: e.clientY,
+            moved: false,
+            targetTileId: null,
+            dropCell: null
+          };
+        });
+
+        const rh = el.querySelector('.resize-handle');
+        rh.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          selectWidget(t.id);
+          const startX = e.clientX, startY = e.clientY;
+          const g = getStageGeometry();
+          const origColSpan = t.colSpan, origRowSpan = t.rowSpan;
+
+          const onMove = (evMove) => {
+            const dCol = Math.round((evMove.clientX - startX) / (g.cellW + g.gap));
+            const dRow = Math.round((evMove.clientY - startY) / (g.cellH + g.gap));
+            t.colSpan = clamp(origColSpan + dCol, 1, g.cols - t.col);
+            t.rowSpan = clamp(origRowSpan + dRow, 1, g.rows - t.row);
+            selectWidget(t.id);
+            renderStage();
+          };
+          const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            resolveOverlaps(currentPage());
+            renderStage();
+            pushHistory();
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+
+        stage.appendChild(el);
+      }
+    }
+
+    // Ensure no two tiles overlap and everything stays inside the grid.
+    function resolveOverlaps(page) {
+      if (!page) return;
+      const cols = page.cols || 4;
+      const rows = page.rows || 3;
+      for (const t of page.tiles) {
+        t.col = clamp(t.col, 0, cols - 1);
+        t.row = clamp(t.row, 0, rows - 1);
+        t.colSpan = clamp(t.colSpan, 1, cols - t.col);
+        t.rowSpan = clamp(t.rowSpan, 1, rows - t.row);
+      }
+      const overlaps = (c, r, cs, rs, list) => list.some(p =>
+        c < p.col + p.colSpan && c + cs > p.col &&
+        r < p.row + p.rowSpan && r + rs > p.row
+      );
+      const order = [...page.tiles].sort((a, b) => (a.row - b.row) || (a.col - b.col));
+      const placed = [];
+      for (const t of order) {
+        let c = t.col, r = t.row;
+        let guard = 0;
+        while (overlaps(c, r, t.colSpan, t.rowSpan, placed) && guard++ < cols * rows * 3) {
+          r++;
+          if (r + t.rowSpan > rows) { r = 0; c++; }
+          if (c + t.colSpan > cols) { c = 0; r = 0; }
+        }
+        t.col = c;
+        t.row = r;
+        placed.push(t);
+      }
+    }
+
+    function computeDropTarget(e) {
+      const d = state.drag;
+      const page = currentPage();
+      if (!page || !d) return;
+      const g = getStageGeometry();
+      const x = e.clientX - g.rect.left - g.pad;
+      const y = e.clientY - g.rect.top - g.pad;
+      const innerW = g.rect.width - g.pad * 2;
+      const innerH = g.rect.height - g.pad * 2;
+
+      if (x < -g.gap * 2 || y < -g.gap * 2 || x > innerW + g.gap * 2 || y > innerH + g.gap * 2) {
+        d.targetTileId = null;
+        d.dropCell = null;
+        return;
+      }
+
+      const col = clamp(Math.round((x - g.cellW / 2) / (g.cellW + g.gap)), 0, g.cols - 1);
+      const row = clamp(Math.round((y - g.cellH / 2) / (g.cellH + g.gap)), 0, g.rows - 1);
+
+      const occupant = page.tiles.find(t =>
+        t.id !== d.tileId &&
+        col >= t.col && col < t.col + t.colSpan &&
+        row >= t.row && row < t.row + t.rowSpan
+      );
+      if (occupant) {
+        d.targetTileId = occupant.id;
+        d.dropCell = null;
+      } else {
+        d.targetTileId = null;
+        d.dropCell = { col, row };
+      }
+    }
+
+    function updateDropIndicator() {
+      const ind = document.getElementById('dropIndicator');
+      const d = state.drag;
+      if (!d || !d.moved || (!d.targetTileId && !d.dropCell)) { ind.style.display = 'none'; return; }
+      const page = currentPage();
+      if (!page) { ind.style.display = 'none'; return; }
+      const g = getStageGeometry();
+
+      let left, top, w, h, mode;
+      if (d.targetTileId) {
+        const t = page.tiles.find(x => x.id === d.targetTileId);
+        if (!t) { ind.style.display = 'none'; return; }
+        left = g.pad + t.col * (g.cellW + g.gap);
+        top = g.pad + t.row * (g.cellH + g.gap);
+        w = t.colSpan * g.cellW + (t.colSpan - 1) * g.gap;
+        h = t.rowSpan * g.cellH + (t.rowSpan - 1) * g.gap;
+        mode = 'swap';
+      } else {
+        left = g.pad + d.dropCell.col * (g.cellW + g.gap);
+        top = g.pad + d.dropCell.row * (g.cellH + g.gap);
+        w = g.cellW;
+        h = g.cellH;
+        mode = 'move';
+      }
+      ind.style.left = left + 'px';
+      ind.style.top = top + 'px';
+      ind.style.width = w + 'px';
+      ind.style.height = h + 'px';
+      ind.className = 'drop-indicator ' + mode;
+      ind.style.display = 'block';
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      const d = state.drag;
+      if (!d) return;
+      const dist = Math.hypot(e.clientX - d.startX, e.clientY - d.startY);
+      if (!d.moved && dist > 5) {
+        d.moved = true;
+        const page = currentPage();
+        const tile = page && page.tiles.find(x => x.id === d.tileId);
+        const ghost = document.getElementById('dragGhost');
+        const name = (tile && (tile.caption || tile.label || tile.id)) || d.tileId;
+        ghost.innerHTML = `<span class="ghost-kind">${tile ? tile.kind.replace('lv_', '') : ''}</span><span>${name}</span>`;
+        ghost.style.display = 'flex';
+      }
+      if (!d.moved) return;
+
+      const ghost = document.getElementById('dragGhost');
+      ghost.style.left = `${e.clientX + 14}px`;
+      ghost.style.top = `${e.clientY + 14}px`;
+
+      // keep the lifted style even if the stage was re-rendered mid-drag
+      const el = document.querySelector(`[data-tile-id="${d.tileId}"]`);
+      if (el && !el.classList.contains('dragging-card')) el.classList.add('dragging-card');
+
+      computeDropTarget(e);
+      updateDropIndicator();
+    });
+
+    window.addEventListener('pointerup', () => {
+      const d = state.drag;
+      if (!d) return;
+      state.drag = null;
+
+      document.getElementById('dragGhost').style.display = 'none';
+      document.getElementById('dropIndicator').style.display = 'none';
+      document.querySelectorAll('.lv-widget.dragging-card').forEach(x => x.classList.remove('dragging-card'));
+
+      const page = currentPage();
+      if (!page) return;
+      const dragged = page.tiles.find(x => x.id === d.tileId);
+      if (!dragged) return;
+
+      if (!d.moved) {
+        if (dragged.kind === 'lv_btn' && dragged.routeKey) {
+          const [src, act] = dragged.routeKey.split(':');
+          sendInput(src, act, 0);
+        }
+        return;
+      }
+
+      const cols = page.cols || 4;
+      const rows = page.rows || 3;
+
+      if (d.targetTileId) {
+        const other = page.tiles.find(x => x.id === d.targetTileId);
+        if (other && other.id !== dragged.id) {
+          const oc = dragged.col, orow = dragged.row;
+          dragged.col = other.col;
+          dragged.row = other.row;
+          other.col = oc;
+          other.row = orow;
+          resolveOverlaps(page);
+        }
+      } else if (d.dropCell) {
+        dragged.col = clamp(d.dropCell.col, 0, cols - 1);
+        dragged.row = clamp(d.dropCell.row, 0, rows - 1);
+        dragged.colSpan = clamp(dragged.colSpan, 1, cols - dragged.col);
+        dragged.rowSpan = clamp(dragged.rowSpan, 1, rows - dragged.row);
+        resolveOverlaps(page);
+      }
+
+      selectWidget(dragged.id);
+      renderStage();
+      pushHistory();
+    });
+
+    function selectWidget(id) {
+      state.selectedId = id;
+      const page = currentPage();
+      const t = page && page.tiles.find(x => x.id === id);
+      if (!t) return;
+      document.getElementById('edId').value = t.id;
+      document.getElementById('edKind').value = t.kind;
+      document.getElementById('edLabel').value = t.label || '';
+      document.getElementById('edColor').value = t.color || '#1e293b';
+      document.getElementById('edAccentColor').value = t.accentColor || '#38bdf8';
+      document.getElementById('edTextColor').value = t.textColor || '#f8fafc';
+      const autoC = document.getElementById('edAutoContrast');
+      if (autoC) autoC.checked = (t.textColor || '#f8fafc') === autoTextColor(t.color || '#1e293b');
+      document.getElementById('edRadius').value = t.borderRadius ?? 10;
+      document.getElementById('edIconKey').value = t.iconKey || '';
+      document.getElementById('edIconSize').value = t.iconSize || 32;
+      document.getElementById('edIconAlignX').value = t.iconAlignX || 'center';
+      document.getElementById('edIconAlignY').value = t.iconAlignY || 'center';
+      document.getElementById('edCaption').value = t.caption || '';
+      document.getElementById('edFontSize').value = t.fontSize || 15;
+      document.getElementById('edTextAlignX').value = t.textAlignX || 'center';
+      document.getElementById('edTextAlignY').value = t.textAlignY || 'bottom';
+      document.getElementById('edRouteKey').value = t.routeKey || '';
+      document.getElementById('edStateKey').value = t.stateKey || '';
+      document.getElementById('edUnit').value = t.unit || '';
+      document.getElementById('edMin').value = t.minVal ?? 0;
+      document.getElementById('edMax').value = t.maxVal ?? 100;
+      document.getElementById('edCol').value = t.col;
+      document.getElementById('edRow').value = t.row;
+      document.getElementById('edColSpan').value = t.colSpan;
+      document.getElementById('edRowSpan').value = t.rowSpan;
+      state.selectedIconDataUri = t.iconDataUri || null;
+      applyKindVisibility();
+      updateInspectorHint();
+    }
+
+    function updateInspectorHint() {
+      const hint = document.getElementById('noSelHint');
+      if (hint) hint.style.display = state.selectedId ? 'none' : 'block';
+    }
+
+    // ---- Undo / Redo history (per pagina) ----
+    const history = { stacks: {}, idx: {}, timer: null };
+
+    function pushHistory() {
+      const page = currentPage();
+      if (!page) return;
+      const key = page.pageId;
+      const snap = JSON.stringify(page.tiles);
+      let stack = history.stacks[key] || [];
+      const idx = (key in history.idx) ? history.idx[key] : -1;
+      if (stack[idx] === snap) return;
+      stack = stack.slice(0, idx + 1);
+      stack.push(snap);
+      if (stack.length > 60) stack.shift();
+      history.stacks[key] = stack;
+      history.idx[key] = stack.length - 1;
+    }
+
+    function scheduleHistory() {
+      clearTimeout(history.timer);
+      history.timer = setTimeout(pushHistory, 500);
+    }
+
+    // Commit any pending debounced change immediately (used before undo/redo so a
+    // change made <500ms ago is not skipped by the history walk).
+    function flushHistory() {
+      if (history.timer) {
+        clearTimeout(history.timer);
+        history.timer = null;
+        pushHistory();
+      }
+    }
+
+    function restoreSnapshot(snap) {
+      const page = currentPage();
+      if (!page) return;
+      page.tiles = JSON.parse(snap);
+      if (state.selectedId && !page.tiles.some(t => t.id === state.selectedId)) {
+        state.selectedId = null;
+        updateInspectorHint();
+      } else if (state.selectedId) {
+        selectWidget(state.selectedId);
+      }
+      renderStage();
+    }
+
+    function undoChange() {
+      flushHistory();
+      const page = currentPage();
+      if (!page) return;
+      const key = page.pageId;
+      const stack = history.stacks[key] || [];
+      const idx = (key in history.idx) ? history.idx[key] : -1;
+      if (idx <= 0) { toast('Niente da annullare.', 'info', 1600); return; }
+      history.idx[key] = idx - 1;
+      restoreSnapshot(stack[idx - 1]);
+    }
+
+    function redoChange() {
+      flushHistory();
+      const page = currentPage();
+      if (!page) return;
+      const key = page.pageId;
+      const stack = history.stacks[key] || [];
+      const idx = (key in history.idx) ? history.idx[key] : -1;
+      if (idx >= stack.length - 1) { toast('Niente da ripetere.', 'info', 1600); return; }
+      history.idx[key] = idx + 1;
+      restoreSnapshot(stack[idx + 1]);
+    }
+
+    // ---- Palette semantiche ----
+    const PALETTES = [
+      { id: 'midnight', name: 'Midnight', card: '#0f172a', btn: '#1e293b', accent: '#38bdf8' },
+      { id: 'neon', name: 'Neon', card: '#18181b', btn: '#27272a', accent: '#a3e635' },
+      { id: 'sunset', name: 'Sunset', card: '#2a1215', btn: '#431407', accent: '#fb923c' },
+      { id: 'ocean', name: 'Ocean', card: '#082f49', btn: '#0c4a6e', accent: '#22d3ee' },
+      { id: 'forest', name: 'Forest', card: '#052e16', btn: '#064e3b', accent: '#34d399' },
+      { id: 'mono', name: 'Mono', card: '#111113', btn: '#1c1c1f', accent: '#e4e4e7' }
+    ];
+    let lastPaletteId = null;
+
+    function hexLum(hex) {
+      const m = /^#?([0-9a-f]{6})$/i.exec((hex || '').trim());
+      if (!m) return 0.5;
+      const n = parseInt(m[1], 16);
+      const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      return 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+    }
+    function autoTextColor(bg) { return hexLum(bg) > 0.32 ? '#0b1220' : '#f8fafc'; }
+
+    function renderPaletteRow() {
+      const row = document.getElementById('palRow');
+      row.innerHTML = PALETTES.map(p => `
+        <button class="pal-chip" onclick="applyPalette('${p.id}')" title="Applica al widget selezionato">
+          <span class="sw"><i style="background:${p.card}"></i><i style="background:${p.btn}"></i><i style="background:${p.accent}"></i></span>${p.name}
+        </button>`).join('');
+    }
+
+    function paintTile(p, t) {
+      t.color = t.kind === 'lv_btn' ? p.btn : p.card;
+      t.accentColor = p.accent;
+      const auto = document.getElementById('edAutoContrast');
+      t.textColor = (auto ? auto.checked : true) ? autoTextColor(t.color) : (t.textColor || '#f8fafc');
+    }
+
+    function applyPalette(id) {
+      const page = currentPage();
+      const p = PALETTES.find(x => x.id === id);
+      if (!page || !p) return;
+      lastPaletteId = id;
+      const t = state.selectedId ? page.tiles.find(x => x.id === state.selectedId) : null;
+      if (t) {
+        paintTile(p, t);
+        selectWidget(t.id);
+        renderStage();
+        pushHistory();
+      } else {
+        page.tiles.forEach(x => paintTile(p, x));
+        renderStage();
+        pushHistory();
+        toast(`Nessun widget selezionato: palette "${p.name}" applicata a tutta la pagina.`, 'info');
+      }
+    }
+
+    function applyPaletteToAll() {
+      const page = currentPage();
+      if (!page) return;
+      const p = PALETTES.find(x => x.id === lastPaletteId);
+      if (!p) { toast('Scegli prima una palette (clic su un chip).', 'info'); return; }
+      page.tiles.forEach(x => paintTile(p, x));
+      if (state.selectedId) selectWidget(state.selectedId);
+      renderStage();
+      pushHistory();
+      toast(`Palette "${p.name}" applicata a tutti i widget della pagina.`, 'ok');
+    }
+
+    // ---- Duplica widget ----
+    function duplicateSelectedWidget() {
+      const page = currentPage();
+      if (!page || !state.selectedId) { toast('Seleziona un widget da duplicare.', 'info'); return; }
+      const t = page.tiles.find(x => x.id === state.selectedId);
+      if (!t) return;
+      const slot = findFreeSlot(page);
+      if (!slot) { toast('Pagina piena: nessuna cella libera per il duplicato.', 'err', 4200); return; }
+      const copy = JSON.parse(JSON.stringify(t));
+      const base = t.id.replace(/_c\d+$/, '');
+      let n = 1, nid = base + '_c' + n;
+      while (page.tiles.some(x => x.id === nid)) nid = base + '_c' + (++n);
+      copy.id = nid;
+      copy.col = slot.col;
+      copy.row = slot.row;
+      page.tiles.push(copy);
+      state.selectedId = nid;
+      selectWidget(nid);
+      renderStage();
+      pushHistory();
+      toast('Widget duplicato nella prima cella libera.', 'ok');
+    }
+
+    // ---- Tastiera: undo/redo + nudge con le frecce ----
+    window.addEventListener('keydown', (e) => {
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redoChange(); else undoChange(); return; }
+      if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redoChange(); return; }
+      if (!state.selectedId || e.ctrlKey || e.metaKey || e.altKey) return;
+      const page = currentPage();
+      const t = page && page.tiles.find(x => x.id === state.selectedId);
+      if (!t) return;
+      const cols = page.cols || 4, rows = page.rows || 3;
+      let moved = false;
+      if (e.key === 'ArrowLeft') { t.col = clamp(t.col - 1, 0, cols - t.colSpan); moved = true; }
+      else if (e.key === 'ArrowRight') { t.col = clamp(t.col + 1, 0, cols - t.colSpan); moved = true; }
+      else if (e.key === 'ArrowUp') { t.row = clamp(t.row - 1, 0, rows - t.rowSpan); moved = true; }
+      else if (e.key === 'ArrowDown') { t.row = clamp(t.row + 1, 0, rows - t.rowSpan); moved = true; }
+      if (moved) {
+        e.preventDefault();
+        resolveOverlaps(page);
+        selectWidget(t.id);
+        renderStage();
+        scheduleHistory();
+      }
+    });
+
+    // Live-apply every inspector field to the selected widget (no "Apply" needed).
+    function liveUpdate() {
+      const page = currentPage();
+      if (!page || !state.selectedId) return;
+      const t = page.tiles.find(x => x.id === state.selectedId);
+      if (!t) return;
+
+      const oldCol = t.col, oldRow = t.row, oldCS = t.colSpan, oldRS = t.rowSpan;
+      const kind = document.getElementById('edKind').value;
+
+      t.kind = kind;
+      t.label = document.getElementById('edLabel').value || '';
+      t.color = document.getElementById('edColor').value || '#1e293b';
+      t.accentColor = document.getElementById('edAccentColor').value || '#38bdf8';
+      t.textColor = document.getElementById('edTextColor').value || '#f8fafc';
+      const autoC = document.getElementById('edAutoContrast');
+      if (autoC && autoC.checked) {
+        t.textColor = autoTextColor(t.color);
+        document.getElementById('edTextColor').value = t.textColor;
+      }
+      t.borderRadius = intVal('edRadius', 10);
+      t.iconKey = kind === 'lv_btn' ? (document.getElementById('edIconKey').value || null) : null;
+      t.iconDataUri = kind === 'lv_btn' ? state.selectedIconDataUri : null;
+      t.iconSize = intVal('edIconSize', 32);
+      t.iconAlignX = document.getElementById('edIconAlignX').value || 'center';
+      t.iconAlignY = document.getElementById('edIconAlignY').value || 'center';
+      t.caption = kind === 'lv_btn' ? (document.getElementById('edCaption').value || null) : null;
+      t.fontSize = intVal('edFontSize', 15);
+      t.textAlignX = document.getElementById('edTextAlignX').value || 'center';
+      t.textAlignY = document.getElementById('edTextAlignY').value || 'bottom';
+      t.routeKey = kind === 'lv_btn' ? (document.getElementById('edRouteKey').value || null) : null;
+      t.stateKey = kind !== 'lv_btn' ? (document.getElementById('edStateKey').value || null) : null;
+      t.unit = kind !== 'lv_btn' ? (document.getElementById('edUnit').value || '') : null;
+      t.minVal = numVal('edMin', 0);
+      t.maxVal = numVal('edMax', 100);
+
+      const cols = page.cols || 4;
+      const rows = page.rows || 3;
+      t.col = clamp(intVal('edCol', t.col), 0, cols - 1);
+      t.row = clamp(intVal('edRow', t.row), 0, rows - 1);
+      t.colSpan = clamp(intVal('edColSpan', t.colSpan), 1, cols - t.col);
+      t.rowSpan = clamp(intVal('edRowSpan', t.rowSpan), 1, rows - t.row);
+
+      const posChanged = (t.col !== oldCol || t.row !== oldRow || t.colSpan !== oldCS || t.rowSpan !== oldRS);
+      if (posChanged) resolveOverlaps(page);
+
+      renderStage();
+      scheduleHistory();
+    }
+
+    function onTextColorInput() {
+      const autoC = document.getElementById('edAutoContrast');
+      if (autoC) autoC.checked = false;
+      liveUpdate();
+    }
+
+    function onIdInput() {
+      const page = currentPage();
+      if (!page || !state.selectedId) return;
+      const t = page.tiles.find(x => x.id === state.selectedId);
+      if (!t) return;
+      const newId = document.getElementById('edId').value.trim();
+      if (!newId || newId === t.id) return;
+      if (page.tiles.some(x => x.id === newId)) return; // duplicate id: ignore until unique
+      t.id = newId;
+      state.selectedId = newId;
+      renderStage();
+    }
+
+    function newWidget() {
+      const page = currentPage();
+      if (!page) return;
+      const slot = findFreeSlot(page);
+      if (!slot) {
+        toast('Pagina piena: nessuna cella libera. Rimuovi o sposta un widget, oppure crea una nuova pagina.', 'err', 4200);
+        return;
+      }
+      const id = 'w_' + Math.random().toString(36).slice(2, 6);
+      const tile = {
+        id,
+        kind: 'lv_btn',
+        label: '',
+        color: '#1e293b',
+        accentColor: '#38bdf8',
+        textColor: '#f8fafc',
+        borderRadius: 12,
+        iconKey: 'bolt',
+        iconDataUri: null,
+        iconSize: 34,
+        iconAlignX: 'center',
+        iconAlignY: 'center',
+        caption: 'MACRO',
+        fontSize: 14,
+        textAlignX: 'center',
+        textAlignY: 'bottom',
+        routeKey: null,
+        stateKey: null,
+        unit: '',
+        minVal: 0,
+        maxVal: 100,
+        col: slot.col,
+        row: slot.row,
+        colSpan: 1,
+        rowSpan: 1
+      };
+      page.tiles.push(tile);
+      state.selectedId = id;
+      selectWidget(id);
+      renderStage();
+      pushHistory();
+      toast('Widget creato nella prima cella libera — le modifiche ora sono in tempo reale.', 'info', 3800);
+    }
+
+    function removeSelectedWidget() {
+      const page = currentPage();
+      if (!page || !state.selectedId) return;
+      page.tiles = page.tiles.filter(x => x.id !== state.selectedId);
+      state.selectedId = null;
+      updateInspectorHint();
+      renderStage();
+      pushHistory();
+    }
+
+    function renderAppsTable() {
+      const q = (document.getElementById('appSearch').value || '').toLowerCase();
+      const tb = document.getElementById('appsTableBody');
+      const filtered = state.apps.filter(a => !q || a.name.toLowerCase().includes(q) || a.executablePath.toLowerCase().includes(q));
+      tb.innerHTML = filtered.slice(0, 60).map(a => `
+        <tr>
+          <td>${a.iconDataUri ? `<img src="${a.iconDataUri}" style="width:24px;height:24px;object-fit:contain" />` : SVG_ICONS.app(24)}</td>
+          <td><strong>${a.name}</strong></td>
+          <td><code style="font-size:11px">${a.executablePath}</code></td>
+          <td><button onclick='addAppButton(${JSON.stringify(a)})'>+ Add Deck Key</button></td>
+        </tr>`).join('');
+    }
+
+    async function addAppButton(app) {
+      const page = currentPage();
+      if (!page || !state.config) return;
+      const slot = findFreeSlot(page);
+      if (!slot) {
+        toast('Pagina piena: nessuna cella libera per il nuovo tasto.', 'err', 4200);
+        return;
+      }
+      const routeKey = `tile:launch_${app.id}`;
+      state.config.routes[routeKey] = { kind: 'launch', target: app.executablePath, args: null, enabled: true };
+      await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(state.config)
+      });
+
+      const tile = {
+        id: 'btn_' + app.id + '_' + Math.random().toString(36).slice(2, 5),
+        kind: 'lv_btn',
+        label: '',
+        color: '#1e293b',
+        accentColor: '#38bdf8',
+        textColor: '#f8fafc',
+        borderRadius: 12,
+        routeKey,
+        iconKey: 'app',
+        iconDataUri: app.iconDataUri || null,
+        iconSize: 36,
+        iconAlignX: 'center',
+        iconAlignY: 'center',
+        caption: app.name.slice(0, 10),
+        fontSize: 13,
+        textAlignX: 'center',
+        textAlignY: 'bottom',
+        col: slot.col,
+        row: slot.row,
+        colSpan: 1,
+        rowSpan: 1
+      };
+      page.tiles.push(tile);
+      populateSelectors();
+      switchTab('dash');
+      selectWidget(tile.id);
+      renderStage();
+      renderSettings();
+      pushHistory();
+      toast(`Tasto "${app.name}" aggiunto nella prima cella libera.`, 'ok');
+    }
+
+    function findFreeSlot(page) {
+      const cols = page.cols || 4;
+      const rows = page.rows || 3;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const occupied = page.tiles.some(t => c >= t.col && c < t.col + t.colSpan && r >= t.row && r < t.row + t.rowSpan);
+          if (!occupied) return { col: c, row: r };
+        }
+      }
+      return null;
+    }
+
+    async function rescanApps() {
+      const resp = await fetch('/api/apps/scan', { method: 'POST' }).then(r => r.json());
+      if (resp.ok) {
+        state.apps = resp.apps || [];
+        renderAppsTable();
+        toast(`Scansionati ${state.apps.length} programmi.`, 'ok');
+      }
+    }
+
+    function renderKnobsBar() {
+      const bar = document.getElementById('knobsBar');
+      const k = (state.config && state.config.knobs) || {};
+      if (!k.knobsEnabled) {
+        bar.innerHTML = `<small style="color:var(--muted)">Knobs disabilitati (case senza knob).</small>`;
+        return;
+      }
+      let h = '';
+      if (k.knob1Enabled) h += `<button onclick="sendInput('knob_1','rotate',-2)">K1 −</button><button onclick="sendInput('knob_1','press',0)">K1 Click</button><button onclick="sendInput('knob_1','rotate',2)">K1 +</button>`;
+      if (k.knob2Enabled) h += `<button onclick="sendInput('knob_2','rotate',-1)">K2 −</button><button onclick="sendInput('knob_2','press',0)">K2 Click</button><button onclick="sendInput('knob_2','rotate',1)">K2 +</button>`;
+      bar.innerHTML = h;
+    }
+
+    function renderSettings() {
+      if (!state.config) return;
+      document.getElementById('cfgKnobsEnabled').checked = !!state.config.knobs.knobsEnabled;
+      document.getElementById('cfgKnob1Enabled').checked = !!state.config.knobs.knob1Enabled;
+      document.getElementById('cfgKnob2Enabled').checked = !!state.config.knobs.knob2Enabled;
+      document.getElementById('cfgDeviceId').value = state.config.device.deviceId || '';
+      document.getElementById('cfgDeviceName').value = state.config.device.deviceName || '';
+      document.getElementById('cfgTransport').value = state.config.device.transport || 'auto';
+      document.getElementById('cfgBaudRate').value = state.config.device.serialBaudRate || 115200;
+      document.getElementById('cfgDeviceIp').value = state.config.device.deviceIp || '';
+      document.getElementById('cfgPollMs').value = state.config.device.pollIntervalMs || 1000;
+
+      renderRoutesTable();
+    }
+
+    // ---- Action Routes: aggiungi / modifica / elimina ----
+    let _editingRouteKey = null;
+
+    function renderRoutesTable() {
+      const tb = document.getElementById('routesTableBody');
+      tb.innerHTML = Object.entries(state.config.routes || {}).map(([k, r]) => {
+        const esc = k.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `
+        <tr>
+          <td><input type="checkbox" data-rk="${k}" data-rf="enabled" ${r.enabled !== false ? 'checked' : ''} /></td>
+          <td><code style="font-size:11px">${k}</code></td>
+          <td><input data-rk="${k}" data-rf="kind" value="${r.kind}" /></td>
+          <td><input data-rk="${k}" data-rf="target" value="${r.target || ''}" /></td>
+          <td><input data-rk="${k}" data-rf="args" value="${r.args || ''}" /></td>
+          <td class="route-actions-cell">
+            <button onclick="openRouteModal('${esc}')">Modifica</button>
+            <button onclick="deleteRoute('${esc}')">Elimina</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openRouteModal(existingKey) {
+      _editingRouteKey = existingKey;
+      const r = existingKey ? (state.config.routes || {})[existingKey] : null;
+      document.getElementById('routeModalTitle').textContent = existingKey ? `Modifica rotta: ${existingKey}` : 'Nuova rotta';
+      document.getElementById('rmKey').value = existingKey || '';
+      document.getElementById('rmKind').value = (r && r.kind) || 'hotkey';
+      document.getElementById('rmTarget').value = (r && r.target) || '';
+      document.getElementById('rmArgs').value = (r && r.args) || '';
+      document.getElementById('rmEnabled').checked = r ? r.enabled !== false : true;
+      onRouteKindChange();
+      document.getElementById('routeModal').classList.add('open');
+      document.getElementById('rmKey').focus();
+    }
+
+    function onRouteKindChange() {
+      const isHotkey = document.getElementById('rmKind').value === 'hotkey';
+      document.getElementById('rmRecordBtn').style.display = isHotkey ? '' : 'none';
+      document.getElementById('rmTarget').placeholder = isHotkey ? 'es. CTRL+TAB (usa Registra tasti…)' : '';
+    }
+
+    function closeRouteModal() {
+      document.getElementById('routeModal').classList.remove('open');
+      _editingRouteKey = null;
+    }
+
+    async function saveRouteModal() {
+      const key = document.getElementById('rmKey').value.trim();
+      if (!key) { toast('Inserisci un Event Key.', 'err'); return; }
+      if (!key.includes(':')) { toast('Event Key non valido: formato sorgente:azione (es. tile:mia_azone).', 'err'); return; }
+      if (!state.config.routes) state.config.routes = {};
+      const oldKey = _editingRouteKey;
+      if (oldKey && oldKey !== key && state.config.routes[key] && !confirm(`La rotta "${key}" esiste già: sovrascriverla?`)) return;
+      if (oldKey && oldKey !== key) delete state.config.routes[oldKey];
+      state.config.routes[key] = {
+        kind: document.getElementById('rmKind').value,
+        target: document.getElementById('rmTarget').value.trim() || null,
+        args: document.getElementById('rmArgs').value.trim() || null,
+        enabled: document.getElementById('rmEnabled').checked
+      };
+      closeRouteModal();
+      renderRoutesTable();
+      refreshRouteKeySelect();
+      await saveSettings();
+    }
+
+    async function deleteRoute(key) {
+      if (!confirm(`Eliminare la rotta "${key}"?`)) return;
+      delete state.config.routes[key];
+      renderRoutesTable();
+      refreshRouteKeySelect();
+      await saveSettings();
+    }
+
+    // ---- Registrazione hotkey: cattura automatica dei tasti premuti ----
+    let _hkCombo = '';
+    let _hkHasMain = false;
+
+    function hkKeyName(e) {
+      switch (e.key) {
+        case 'Control': return 'CTRL';
+        case 'Shift': return 'SHIFT';
+        case 'Alt': return 'ALT';
+        case 'Meta': return 'WIN';
+        case 'ArrowUp': return 'UP';
+        case 'ArrowDown': return 'DOWN';
+        case 'ArrowLeft': return 'LEFT';
+        case 'ArrowRight': return 'RIGHT';
+        case 'Escape': return 'ESC';
+        case 'Enter': return 'ENTER';
+        case ' ': return 'SPACE';
+        case 'Tab': return 'TAB';
+        default:
+          if (/^F([1-9]|1[0-9]|2[0-4])$/.test(e.key)) return e.key.toUpperCase();
+          if (e.key.length === 1) return e.key.toUpperCase();
+          return null;
+      }
+    }
+
+    function hkOnKeydown(e) {
+      const name = hkKeyName(e);
+      if (!name) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const mods = [];
+      if (e.ctrlKey) mods.push('CTRL');
+      if (e.altKey) mods.push('ALT');
+      if (e.shiftKey) mods.push('SHIFT');
+      if (e.metaKey) mods.push('WIN');
+      const isModOnly = name === 'CTRL' || name === 'ALT' || name === 'SHIFT' || name === 'WIN';
+      if (isModOnly) {
+        _hkHasMain = false;
+        _hkCombo = mods.join('+');
+      } else {
+        _hkHasMain = true;
+        _hkCombo = Array.from(new Set(mods.concat([name]))).join('+');
+      }
+      document.getElementById('hkDisplay').textContent = _hkCombo || 'Premi una combinazione…';
+      document.getElementById('hkOkBtn').disabled = !_hkHasMain;
+    }
+
+    function openHotkeyRecorder() {
+      _hkCombo = '';
+      _hkHasMain = false;
+      document.getElementById('hkDisplay').textContent = 'Premi una combinazione…';
+      document.getElementById('hkOkBtn').disabled = true;
+      document.getElementById('hotkeyModal').classList.add('open');
+      window.addEventListener('keydown', hkOnKeydown, true);
+    }
+
+    function closeHotkeyRecorder(accept) {
+      window.removeEventListener('keydown', hkOnKeydown, true);
+      document.getElementById('hotkeyModal').classList.remove('open');
+      if (accept && _hkHasMain) {
+        document.getElementById('rmTarget').value = _hkCombo;
+      }
+    }
+
+    async function saveSettings() {
+      state.config.knobs = {
+        knobsEnabled: document.getElementById('cfgKnobsEnabled').checked,
+        knob1Enabled: document.getElementById('cfgKnob1Enabled').checked,
+        knob2Enabled: document.getElementById('cfgKnob2Enabled').checked
+      };
+      state.config.device = {
+        ...state.config.device,
+        deviceId: document.getElementById('cfgDeviceId').value.trim(),
+        deviceName: document.getElementById('cfgDeviceName').value.trim(),
+        transport: document.getElementById('cfgTransport').value,
+        serialPort: document.getElementById('cfgSerialPort').value,
+        serialBaudRate: parseInt(document.getElementById('cfgBaudRate').value, 10) || 115200,
+        deviceIp: document.getElementById('cfgDeviceIp').value.trim(),
+        pollIntervalMs: parseInt(document.getElementById('cfgPollMs').value, 10) || 1000
+      };
+      document.querySelectorAll('[data-rk]').forEach(el => {
+        const k = el.dataset.rk, f = el.dataset.rf;
+        if (f === 'enabled') state.config.routes[k].enabled = el.checked;
+        else state.config.routes[k][f] = el.value || null;
+      });
+      await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state.config) });
+      renderKnobsBar();
+      toast('Settings salvati.', 'ok');
+    }
+
+    async function saveCurrentLayout() {
+      const page = currentPage();
+      if (!page) return;
+      const resp = await fetch('/api/layout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(page) }).then(r => r.json());
+      if (resp.ok) toast('Layout salvato in ./data/layout.json', 'ok');
+      else toast('Errore nel salvataggio del layout.', 'err');
+    }
+
+    async function addNewPage() {
+      const id = prompt('Page ID:');
+      if (!id) return;
+      const title = prompt('Title:', id) || id;
+      const resp = await fetch('/api/layout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pageId: id, title, version: '1.0.0', cols: 4, rows: 3, tiles: [] })
+      }).then(r => r.json());
+      if (resp.ok) {
+        state.pages.push(resp.manifest);
+        state.currentPageId = resp.manifest.pageId;
+        state.selectedId = null;
+        populateSelectors();
+        updateInspectorHint();
+        renderStage();
+        pushHistory();
+        toast(`Pagina "${title}" creata.`, 'ok');
+      }
+    }
+
+    async function deleteCurrentPage() {
+      const p = currentPage();
+      if (!p || p.pageId === 'main') {
+        toast('La pagina "main" non può essere eliminata.', 'err');
+        return;
+      }
+      await fetch('/api/layout/' + encodeURIComponent(p.pageId), { method: 'DELETE' });
+      state.pages = state.pages.filter(x => x.pageId !== p.pageId);
+      state.currentPageId = 'main';
+      state.selectedId = null;
+      populateSelectors();
+      updateInspectorHint();
+      renderStage();
+      toast('Pagina eliminata.', 'ok');
+    }
+
+    function onPageChange() {
+      state.currentPageId = document.getElementById('pageSelect').value;
+      state.selectedId = null;
+      updateInspectorHint();
+      renderStage();
+    }
+
+    async function sendInput(source, action, delta) {
+      await fetch('/hw_input', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source, action, delta }) });
+    }
+
+    function connectWs() {
+      const ws = new WebSocket(`ws://${location.host}/ws`);
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'state_patch' && msg.values) {
+          Object.assign(state.values, msg.values);
+          renderStage();
+        }
+      };
+      ws.onclose = () => setTimeout(connectWs, 2000);
+    }
+
+    init();
+  </script>
+</body>
+</html>

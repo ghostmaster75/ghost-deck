@@ -1,0 +1,27 @@
+# ---- .NET / Visual Studio ----
+bin/
+obj/
+dist/
+*.user
+*.suo
+.vs/
+
+# ---- PlatformIO (firmware) ----
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# ---- Installer build artifacts ----
+installer/publish/
+installer/output/
+
+# ---- Runtime data (generated next to the agent exe) ----
+data/
+*.log
+
+# ---- OS / editor ----
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

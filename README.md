@@ -1,0 +1,333 @@
+# GhostDeck
+
+**Turn an ESP32-S3 touchscreen into a live control deck for your Windows PC.**
+
+GhostDeck is a two-part system:
+
+- **GhostDeck Agent** — a lightweight Windows service (.NET 10) that reads hardware
+  sensors, hosts a web-based dashboard / deck builder, and routes actions (volume,
+  media keys, hotkeys, app launches, URLs…) to your PC.
+- **GhostDeck Firmware** — an LVGL-based UI for the **WT32-SC01 Plus** (ESP32-S3)
+  that connects to the agent over WebSocket and renders your deck: gauges, bars,
+  buttons, knobs, swipeable pages.
+
+What you build in the agent's **Deck Builder** (pages, tiles, layouts, action
+routers) is rendered **exactly** on the device screen — WYSIWYG.
+
+> ⚠️ **Alpha software.** The project is functional and daily-drivable, but APIs,
+> config format and the firmware protocol may still change. See
+> [Known limitations](#known-limitations-alpha).
+
+---
+
+## Screenshots
+
+| Deck Builder (design pages & tiles) | Settings (knobs, device, routes) |
+|---|---|
+| ![Deck Builder](docs/images/01-deck-builder.jpeg) | ![Settings](docs/images/02-settings.jpeg) |
+
+| Installed Apps & Icons (one-click deck keys) |
+|---|
+| ![Apps](docs/images/03-apps.jpeg) |
+
+---
+
+## What it does
+
+- **Live telemetry on-device**: CPU, RAM, GPU, temperatures (CPU package/Tctl,
+  GPU core/hotspot/VRAM, motherboard/VRM, chipset, NVMe/SSD), power draw (CPU,
+  GPU, system) and fan/pump RPM — streamed to the deck in real time.
+- **Deck Builder**: a browser UI (`http://localhost:5189/`) to design pages and
+  tiles (bars, arcs, gauges, labels, buttons), arrange them on a grid, and
+  preview them before flashing anything.
+- **Action routers**: map deck buttons / knob turns / knob presses to real PC
+  actions — system volume, media keys, **recorded hotkeys** (e.g. `Ctrl+Shift+S`),
+  launching apps, opening URLs, running shell commands, writing log lines.
+- **Hotkey recorder**: press a key combo in the browser, it gets captured and
+  replayed on the PC when you tap the deck button.
+- **External telemetry push**: `POST /api/telemetry` lets scripts or tools
+  (LibreHardwareMonitor, HWiNFO bridges, custom monitors) feed extra values.
+- **Plugin system**: Commands and Telemetry plugins are built in; third-party
+  plugins can be dropped into the `plugins\` folder.
+- **On-device WiFi setup**: the deck connects to your network from its own
+  touchscreen — no reflash needed to change WiFi.
+
+## Architecture
+
+```
+┌─────────────────────────┐        WebSocket + HTTP         ┌──────────────────────┐
+│  WT32-SC01 Plus (ESP32) │ ◄────────────────────────────► │  GhostDeck Agent     │
+│  LVGL deck UI (firmware)│        (token auth, :5189)     │  (.NET 10, Windows)  │
+└─────────────────────────┘                                 │  ├─ Web UI / Builder │
+                                                             │  ├─ Plugin host      │
+                                                             │  └─ ghost-deck-helper│──► sensors
+                                                             │     (LibreHardware-  │    (CPU/GPU/
+                                                             │      Monitor +       │     RAM/temp/
+                                                             │      BlackSharp)     │     RPM/W)
+                                                             └──────────────────────┘
+```
+
+- The **agent** binds `0.0.0.0:5189` and serves the dashboard, the settings /
+  deck-builder UI, the REST API and the WebSocket the deck connects to.
+- A separate **helper** process (`ghost-deck-helper.exe`) does the hardware
+  polling and streams telemetry to the agent over a named pipe.
+- The **firmware** is a plain LVGL app: it fetches the page manifest from the
+  agent, renders tiles, and sends input events back.
+
+## Supported devices
+
+| Component | Supported |
+|---|---|
+| Handheld / screen | **WT32-SC01 Plus** (ESP32-S3-WROVER-N16R2, 16 MB flash, 2 MB PSRAM, ST7796U 480×320 i80 panel, FT6336U capacitive touch) |
+| Host OS | **Windows 10 / 11, x64** (agent runs elevated via a scheduled task) |
+
+The firmware pin mapping is hardcoded for the WT32-SC01 Plus
+(`firmware/wt32-sc01-plus/src/hal.cpp`). Other ESP32-S3 boards with a similar
+i80 + I2C-touch layout can be ported by editing the pin definitions, but nothing
+else is tested yet.
+
+---
+
+## Prerequisites
+
+**For the Windows agent (prebuilt installer):** nothing — the installer bundles
+the .NET 10 runtime (self-contained). You only need Windows 10/11 x64 and an
+administrator account to install.
+
+**For building from source:**
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (agent, helper, plugins).
+- [PlatformIO](https://platformio.org/) (VS Code extension or CLI) for the firmware.
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php) to build the installer.
+- A USB cable; the board flashes on **COM3** by default (adjust if different).
+
+## Installation (Windows agent)
+
+1. Download `GhostDeck-Setup-1.0.0.exe` (or build it yourself — see
+   [Building the installer](#building-the-installer)).
+2. Run the installer **as administrator**. It installs to
+   `C:\Program Files\GhostDeck` and, after install:
+   - seeds `data\agent.config.json` with the default API token,
+   - registers the scheduled task **`GhostDeckAgentElevated`** (runs at logon,
+     highest privileges, no console window),
+   - starts the agent immediately.
+3. Open the dashboard: `http://localhost:5189/` — settings / deck builder:
+   `http://localhost:5189/settings`.
+
+The agent needs admin rights to read all sensors; without them some sensors take
+~45 s to appear. The scheduled task handles elevation automatically at every
+boot, so you will never see a UAC prompt.
+
+**Uninstall** removes the agent, helper and scheduled task; configuration data
+(`data\`) is kept unless you tick the "delete configuration data" option.
+
+## Firmware (WT32-SC01 Plus)
+
+### Configure
+
+Nothing to configure — the deck **auto-discovers** the agent on the LAN.
+
+On boot the deck broadcasts a UDP discovery message; the agent (listening on
+UDP port 5189) replies with its IP, port and API token. The deck stores them in
+NVS, so subsequent boots connect immediately. If the WebSocket drops for more
+than 20 s (e.g. the PC got a new DHCP address), the deck re-discovers
+automatically.
+
+If discovery fails (e.g. agent not running yet), the deck shows an
+"Agent not found" screen with a **Retry** button.
+
+### Build & flash
+
+```bash
+pio run -d firmware/wt32-sc01-plus            # build
+pio run -d firmware/wt32-sc01-plus -t upload  # build + flash
+```
+
+Upload does **not** erase NVS, so your WiFi credentials survive reflash.
+
+### First boot / WiFi
+
+On first boot (or with no stored credentials) the deck shows an on-screen WiFi
+setup: pick your network, type the password with the on-screen keyboard,
+connect. Credentials are stored in NVS. To reconfigure WiFi later, use the
+**WiFi Setup** button in the deck UI.
+
+> Note: the ESP32-S3 is **2.4 GHz only** — make sure the agent's PC and the deck
+> are on the same LAN (the deck cannot join a 5 GHz-only SSID).
+
+---
+
+## Web UI & Settings reference
+
+The agent serves a single-page web UI at `http://localhost:5189/` with three
+tabs. Everything you configure here is what the deck renders — there is no
+separate device-side config.
+
+### Tab 1 — Deck Builder
+
+Design the pages and tiles that appear on the device.
+
+![Deck Builder](docs/images/01-deck-builder.jpeg)
+
+- **Deck Page** — dropdown listing all pages. Use **`+ Page`** to add, **`Del`**
+  to remove the current page, **`Save Layout`** to persist the current page to
+  the agent (the deck picks it up immediately).
+- **Stage (grid canvas)** — the live preview of the selected page, laid out on an
+  8-column grid.
+  - **Drag a card** to move it, or drop it on another card to **swap** them.
+  - **Drag the bottom-right corner** to resize a tile.
+  - **Click an `lv_btn`** to test its bound action route.
+  - **Arrow keys** `← ↑ → ↓` nudge the selected widget.
+  - **`Ctrl+Z` / `Ctrl+Y`** undo / redo.
+- **Widget Inspector (LVGL)** — edits the selected widget. Changes apply **live**
+  (no Apply button). Sections:
+  - **Identity** — `Widget ID`, `LVGL Widget` type (`lv_btn` Deck Key, `lv_bar`
+    Progress Bar, `lv_arc` Radial Gauge, `lv_label` Value/Clock, `lv_led` Status
+    Indicator), and `Header Label` (empty = hidden).
+  - **Aspetto (Appearance)** — background color, accent color, text color (with
+    an **Auto-contrasto** toggle), and corner radius (px).
+  - **Palette Semantica** — semantic color palette; **Applica a tutti i widget**
+    pushes it to every widget on the page.
+  - **Testo & Font** — `Testo / Caption` (buttons), `Sensore` + `Unità` (for
+    sensor-bound widgets), `Dimensione Font`, and text X/Y alignment.
+  - **Icona & Azione** (buttons only) — `Icona Preset` (Play, Next, Mute, Bolt,
+    App, Terminal, or none/custom), `Icona Size`, icon X/Y alignment, and
+    `Route Azione` (the action route this button fires).
+  - **Sensor range** — `Min` / `Max` bounds for bar/arc/gauge widgets.
+  - **Posizione & Dimensione** — grid `Col`, `Row`, `ColSpan`, `RowSpan`.
+  - **Toolbar** — `+ New Widget`, `Duplica`, `Undo`, `Redo`, `Remove`.
+
+### Tab 2 — Installed Apps & Icons
+
+Scan installed Windows programs and turn any of them into a deck key with its
+real icon, in one click.
+
+![Apps](docs/images/03-apps.jpeg)
+
+- **Filter apps…** — live search box.
+- **Rescan Programs** — re-scan the registry / Start Menu for installed apps and
+  re-extract their icons.
+- **Table** — `Icon`, `Program`, `Executable`, and an **`+ Add Deck Key`** action
+  that creates an `lv_btn` tile (with launch route + extracted icon) on the
+  current page.
+
+### Tab 3 — Settings (Knobs, Device, Routes)
+
+![Settings](docs/images/02-settings.jpeg)
+
+#### Physical Knobs (Off by default)
+
+- **Enable Physical Knobs** — master switch for knob support.
+- **Enable Knob 1** / **Enable Knob 2** — enable each physical rotary encoder
+  individually. When enabled, knob **turns** and knob **presses** emit events
+  (`knob_1:rotate`, `knob_1:press`, …) that you bind to routes below.
+
+#### Associate WT32-SC01 Device
+
+Identifies and connects the deck device.
+
+- **Device ID** — unique device identifier (e.g. `wt32-sc01-main`).
+- **Device Name** — friendly name (e.g. `WT32-SC01 Ghost Deck`).
+- **Transport** — how the agent talks to the device: `auto` (default), `serial`,
+  `websocket`, or `http`.
+- **Serial Port** — COM port for serial transport (e.g. `COM3`).
+- **Baud** — serial baud rate (default `115200`).
+- **Device IP** — the deck's IP address (used for `http`/direct transport).
+- **Poll (ms)** — polling interval in milliseconds (default `1000`).
+
+#### Action Routes
+
+The routing table that maps device events to PC actions. Each row is
+`source:action → kind`.
+
+- **`+ Aggiungi rotta`** — open the route editor (see below).
+- **Table columns** — `ON` (enable/disable the route), `Event Key`
+  (`source:action`), `Kind`, `Target`, `Args`, and `Modifica` / `Elimina`
+  (edit / delete).
+- **Save Settings** — persist all settings on this tab.
+
+**Route editor** (opened by `+ Aggiungi rotta` or `Modifica`):
+
+- **Event Key (`sorgente:azione`)** — the event this route reacts to. The source
+  is free-form but must match what the device sends: use **`tile`** for deck
+  tiles, **`knob_1` / `knob_2`** for knobs. The firmware sends `source:action`
+  separated by a colon (e.g. `tile:media_play`).
+- **Kind** — what the route does:
+  | Kind | Effect | Example Target |
+  |---|---|---|
+  | `volume` | System volume control | `master`, `mute` |
+  | `media` | Media key | `play_pause`, `next`, `prev` |
+  | `hotkey` | Replay a recorded key combo | `CTRL+SHIFT+S` |
+  | `launch` | Launch an executable | `calc.exe`, `C:\Program Files\...` |
+  | `url` | Open a URL in the default browser | `https://example.com` |
+  | `shell` | Run a shell command | `notepad C:\temp\note.txt` |
+  | `log` | Write a line to the agent log | `ping_from_sc01` |
+  | `telemetry_refresh` | Force an immediate telemetry refresh | `now` |
+- **Target** — the action's target (see table above). For `hotkey`, click
+  **Registra tasti…** to open the recorder.
+- **Args (opzionale)** — extra arguments passed to the action.
+- **Rotta abilitata** — enable/disable this route.
+- **OK / Annulla** — save or discard.
+
+**Hotkey recorder** (opened by **Registra tasti…**): press a key combination in
+the browser; it is captured automatically (modifiers alone are not enough — a
+main key is required). **OK** saves it, **Annulla** discards. Note: Windows
+global shortcuts (e.g. `Win+S`) are handled by the OS and can interrupt a
+recording — the browser cannot block them.
+
+---
+
+## Building from source
+
+### Agent / helper / plugins
+
+Requires the **.NET 10 SDK**.
+
+```powershell
+dotnet build GhostDeck.sln -c Release
+```
+
+### Building the installer
+
+Requires [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+
+```powershell
+# 1) self-contained publish (bundles the .NET runtime — no runtime needed on target)
+dotnet publish src\GhostDeck.Agent\GhostDeck.Agent.csproj -c Release -r win-x64 --self-contained -o installer\publish
+
+# 2) compile the installer (adjust the ISCC path to your Inno Setup install)
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\GhostDeck.iss
+# → installer\output\GhostDeck-Setup-1.0.0.exe
+```
+
+### Firmware
+
+See [Firmware](#firmware-wt32-sc01-plus) above.
+
+## Project layout
+
+```
+src/GhostDeck.Agent/        Windows agent: HTTP/WS server, web UI, plugin host, tray
+src/GhostDeck.Helper/       Sensor poller (LibreHardwareMonitor + BlackSharp)
+src/GhostDeck.Contracts/    Shared DTOs / constants
+plugins-src/                Built-in plugins (Commands, Telemetry)
+firmware/wt32-sc01-plus/    PlatformIO project (LVGL 9.6 + LovyanGFX)
+installer/                  Inno Setup script + post-install PowerShell
+tools/GhostDeck.SimClient/  Simulated deck client for testing without hardware
+assets/                     Icons
+docs/images/                README screenshots
+```
+
+## Known limitations (alpha)
+
+- Firmware targets **only** the WT32-SC01 Plus; pins are hardcoded.
+- On a full power cycle the deck shows the splash **twice** (hardware power-ramp
+  artifact); a reset shows it once. Cosmetic, accepted for now.
+- Windows global shortcuts (e.g. `Shift+Win+S`) can interrupt a hotkey
+  recording — the recorder hint warns about this.
+- The agent is Windows-only; the deck needs the agent on the same LAN.
+- Config format and the WS/HTTP protocol may change between alpha versions.
+
+## License
+
+TBD.

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>GhostDeck.Agent</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.IO.Ports" Version="11.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GhostDeck.Contracts\GhostDeck.Contracts.csproj" />
+    <ProjectReference Include="..\GhostDeck.Helper\GhostDeck.Helper.csproj" />
+    <ProjectReference Include="..\..\plugins-src\GhostDeck.Plugin.Commands\GhostDeck.Plugin.Commands.csproj" />
+    <ProjectReference Include="..\..\plugins-src\GhostDeck.Plugin.Telemetry\GhostDeck.Plugin.Telemetry.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Ui\index.html">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <!--
+    WORKAROUND (telemetry regression): the Telemetry plugin uses LibreHardwareMonitorLib
+    0.9.7-pre794, which references System.Threading.AccessControl 11.0.0.0. A self-contained
+    net10.0 publish copies the 10.0.0.0 version from the .NET 10 runtime pack instead, and
+    that does NOT satisfy the 11.0.0.0 reference -> FileNotFoundException on Computer.Open()
+    -> no CPU / fan / watt telemetry (GPU-only). Overwrite the published DLL with the
+    11.0.0.0 copy from the NuGet cache after publish.
+  -->
+  <Target Name="FixAccessControlVersion" AfterTargets="Publish">
+    <PropertyGroup>
+      <_AccessControlSrc>$(NuGetPackageRoot)system.threading.accesscontrol\11.0.0\runtimes\win\lib\net10.0\System.Threading.AccessControl.dll</_AccessControlSrc>
+    </PropertyGroup>
+    <Copy SourceFiles="$(_AccessControlSrc)" DestinationFolder="$(PublishDir)" OverwriteReadOnlyFiles="true" Condition="Exists('$(_AccessControlSrc)')" />
+  </Target>
+</Project>

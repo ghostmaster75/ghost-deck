@@ -19,6 +19,21 @@ public sealed class SensorHub : IDisposable
 
     public void Open() => _computer.Open();
 
+    /// <summary>Same as a service restart, without leaving the process.</summary>
+    public void Reopen()
+    {
+        _computer.Close();
+        HawkDriver.EnsureFresh();
+        _computer.Open();
+    }
+
+    /// <summary>Motherboard fan headers exist but none reports a single RPM.</summary>
+    public static bool BoardFansDead(SensorFrame frame)
+    {
+        var fans = frame.Raw.Where(r => r.Type == "Fan" && r.Id.StartsWith("/lpc/") && !r.Id.StartsWith("/lpc/ec/")).ToList();
+        return fans.Count > 0 && fans.All(r => r.Value == 0);
+    }
+
     public SensorFrame Sample() => Build(_computer.Hardware);
 
     /// <summary>Separate from the Computer so a captured dump can be replayed.</summary>

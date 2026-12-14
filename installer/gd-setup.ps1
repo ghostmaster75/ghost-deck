@@ -78,7 +78,9 @@ try {
     & sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/30000/restart/60000 | Out-Null
     # Re-assert auto start (an existing service keeps whatever it had), then
     # verify that it starts AND stays up: a failure must not pass silently.
-    Set-Service -Name $ServiceName -StartupType Automatic
+    # Delayed auto start: at early boot the SuperIO chip may not be readable yet
+    # (fans stuck at 0, controls at 100). PowerShell 5.1 cannot set this, sc.exe can.
+    & sc.exe config $ServiceName start= delayed-auto | Out-Null
     Start-Service -Name $ServiceName
     (Get-Service -Name $ServiceName).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
     Start-Sleep -Seconds 5

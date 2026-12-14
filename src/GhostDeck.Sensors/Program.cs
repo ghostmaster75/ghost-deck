@@ -25,9 +25,30 @@ static async Task RunAsync(CancellationToken ct)
 
     using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
     var lastError = "";
+    // Bounded retries: a machine with really no spinning fan must not loop forever.
+    int[] retryAfter = [10, 30, 60, 120, 300];
+    var attempt = 0;
+    var deadSince = DateTime.UtcNow;
     while (await timer.WaitForNextTickAsync(ct))
     {
-        try { publisher.Publish(hub.Sample()); }
+        try
+        {
+            var frame = hub.Sample();
+            publisher.Publish(frame);
+
+            if (!SensorHub.BoardFansDead(frame))
+            {
+                attempt = 0;
+                deadSince = DateTime.UtcNow;
+            }
+            else if (attempt < retryAfter.Length && DateTime.UtcNow - deadSince > TimeSpan.FromSeconds(retryAfter[attempt]))
+            {
+                attempt++;
+                Log.Write($"all motherboard fans read 0: reopening sensors (attempt {attempt}/{retryAfter.Length})");
+                hub.Reopen();
+                deadSince = DateTime.UtcNow;
+            }
+        }
         catch (Exception ex) when (ex.Message != lastError)
         {
             lastError = ex.Message;

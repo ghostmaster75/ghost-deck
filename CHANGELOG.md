@@ -5,6 +5,9 @@
 ### Added
 - `GhostDeck.Plugin.Template`: a commented, buildable skeleton and step-by-step guide for third-party plugin developers, plus a "Plugin development" section in the README.
 
+### Fixed
+- Motherboard fan speeds could read as zero (and fan controls stuck at 100%) when the GhostDeck Sensors service started before the SuperIO chip was ready. The service now starts as *delayed-automatic*, and if all board fans still read zero it re-opens the hardware driver with a bounded retry backoff (10/30/60/120/300 s).
+
 ## [1.0.0] - 2026-12-14
 
 ### ⚠️ Breaking changes

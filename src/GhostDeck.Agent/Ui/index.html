@@ -439,6 +439,16 @@
   </div>
 
   <div id="tabSettings" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0">Sensori: abbinamento manuale</h3>
+      <div class="row">
+        <div><label>Chiave</label><select id="bindKey"></select></div>
+        <div><label>oppure nuova chiave</label><input id="bindCustom" placeholder="es. fan_radiatore_rpm" /></div>
+        <div><label>Sensore</label><select id="bindSensor"></select></div>
+      </div>
+      <button class="primary" onclick="saveBinding()">Salva abbinamento</button>
+      <div id="bindList" style="margin-top:8px;opacity:.8"></div>
+    </div>
     <div class="studio-grid">
       <div>
         <div class="card">
@@ -612,8 +622,8 @@
       const sync = await fetch(`/ui/sync?clientId=webui&pageId=${encodeURIComponent(state.currentPageId)}`).then(r => r.json());
       state.values = (sync.patch && sync.patch.values) || {};
 
-      document.getElementById('statusBadge').textContent =
-        `Helper: ${res.helperConnected ? 'OK' : 'OFF'} • Serial: ${res.serialActive} • Apps: ${state.apps.length}`;
+      state.status = `Helper: ${res.helperConnected ? 'OK' : 'OFF'} • Serial: ${res.serialActive} • Apps: ${state.apps.length}`;
+      renderStatus();
 
       populateSelectors();
       renderPaletteRow();
@@ -624,6 +634,7 @@
         switchTab('settings');
       }
       connectWs();
+      reloadCatalog();
     }
 
     function currentPage() {
@@ -1696,11 +1707,55 @@
       await fetch('/hw_input', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source, action, delta }) });
     }
 
+    async function reloadCatalog() {
+      const res = await fetch('/api/sensors').then(r => r.json());
+      state.sensors = res.catalog || [];
+      const sel = document.getElementById('edStateKey');
+      const current = sel.value;
+      populateSelectors();
+      sel.value = current;
+      renderBindings(res);
+    }
+
+    function fillOptions(select, items) {
+      const current = select.value;
+      select.replaceChildren(...items.map(([value, text]) => new Option(text, value)));
+      if (items.some(([value]) => value === current)) select.value = current;
+    }
+
+    function renderBindings(res) {
+      const keys = (res.catalog || []).filter(s => s.sourceHint !== 'raw').map(s => [s.key, s.key]);
+      fillOptions(document.getElementById('bindKey'), keys);
+      fillOptions(document.getElementById('bindSensor'), [['', '-- automatico --'],
+        ...(res.raw || []).map(r => [r.id, `${r.hardware} · ${r.name} [${r.type}] = ${r.value}`])]);
+      document.getElementById('bindList').textContent =
+        Object.entries(res.bindings || {}).map(([k, v]) => `${k} → ${v}`).join(' | ') || 'Nessun abbinamento manuale';
+    }
+
+    async function saveBinding() {
+      const key = document.getElementById('bindCustom').value.trim() || document.getElementById('bindKey').value;
+      const sensorId = document.getElementById('bindSensor').value;
+      const res = await fetch('/api/bindings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, sensorId }) });
+      if (!res.ok) alert('Chiave non valida: solo a-z, 0-9 e _');
+      await reloadCatalog();
+    }
+
+    function renderStatus() {
+      const online = Number(state.values.sensor_service) === 1;
+      document.getElementById('statusBadge').textContent =
+        `${state.status} • Sensori: ${online ? 'OK' : 'SERVIZIO NON RAGGIUNGIBILE'}`;
+    }
+
     function connectWs() {
-      const ws = new WebSocket(`ws://${location.host}/ws`);
+      const ws = new WebSocket(`ws://${location.host}/ws?client=studio`);
       ws.onmessage = (ev) => {
         const msg = JSON.parse(ev.data);
+        if (msg.type === 'catalog_updated') reloadCatalog();
         if (msg.type === 'state_patch' && msg.values) {
+          if ('sensor_service' in msg.values) {
+            state.values.sensor_service = msg.values.sensor_service;
+            renderStatus();
+          }
           Object.assign(state.values, msg.values);
           renderStage();
         }

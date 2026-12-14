@@ -1,9 +1,34 @@
 $ErrorActionPreference = "Stop"
-$OutDir = Join-Path $PSScriptRoot "dist"
+$OutDir = Join-Path $PSScriptRoot "installer\publish"
 if (Test-Path $OutDir) { Remove-Item $OutDir -Recurse -Force }
 
-dotnet publish "$PSScriptRoot\src\GhostDeck.Helper\GhostDeck.Helper.csproj" -c Release -o $OutDir --no-self-contained
-dotnet publish "$PSScriptRoot\src\GhostDeck.Agent\GhostDeck.Agent.csproj" -c Release -o $OutDir --no-self-contained
-dotnet publish "$PSScriptRoot\tools\GhostDeck.SimClient\GhostDeck.SimClient.csproj" -c Release -o $OutDir --no-self-contained
+# Agent, helper and sensor service share one self-contained folder (input of GhostDeck.iss).
+foreach ($project in "src\GhostDeck.Agent", "src\GhostDeck.Helper", "src\GhostDeck.Sensors") {
+    dotnet publish (Join-Path $PSScriptRoot $project) -c Release -r win-x64 --self-contained -o $OutDir
+    if ($LASTEXITCODE -ne 0) { throw "publish failed: $project" }
+}
 
-Write-Host "Build (.NET 10) for ghost-deck completed cleanly into $OutDir (zero OS side-effects)."
+# The three projects share one folder: fail if any assembly listed in a deps.json
+# is missing, or was overwritten by a different version.
+$problems = foreach ($deps in Get-ChildItem $OutDir -Filter *.deps.json) {
+    $json = Get-Content $deps.FullName -Raw | ConvertFrom-Json
+    foreach ($target in $json.targets.PSObject.Properties) {
+        foreach ($lib in $target.Value.PSObject.Properties) {
+            foreach ($asset in @($lib.Value.runtime, $lib.Value.native) | Where-Object { $_ }) {
+                foreach ($entry in $asset.PSObject.Properties) {
+                    $name = Split-Path $entry.Name -Leaf
+                    if ($name -eq "_._") { continue }
+                    $file = Join-Path $OutDir $name
+                    if (-not (Test-Path $file)) { "$($deps.Name): $name is missing"; continue }
+                    $expected = $entry.Value.assemblyVersion
+                    if (-not $expected) { continue }
+                    $actual = [Reflection.AssemblyName]::GetAssemblyName($file).Version.ToString()
+                    if ([version]$actual -lt [version]$expected) { "$($deps.Name): $name is $actual, expected $expected" }
+                }
+            }
+        }
+    }
+}
+if ($problems) { throw "Broken publish:`n$($problems -join "`n")" }
+
+Write-Host "Published into $OutDir. Now run: ISCC.exe installer\GhostDeck.iss"

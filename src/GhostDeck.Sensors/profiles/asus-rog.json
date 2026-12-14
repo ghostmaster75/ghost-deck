@@ -1,0 +1,7 @@
+{
+  "match": "ROG ",
+  "rules": [
+    { "key": "fan_cpu_rpm", "type": "Fan", "sensor": "^CPU Fan$" },
+    { "key": "pump_rpm", "type": "Fan", "sensor": "^AIO Pump$" }
+  ]
+}

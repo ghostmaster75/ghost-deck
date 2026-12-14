@@ -16,19 +16,31 @@ public static class DeckPaths
         return $"ghost-deck-ipc-{hash}";
     }
 
+    /// <summary>
+    /// Per-user data folder: the agent is not elevated, so it cannot write next to the
+    /// executable in Program Files. Existing files in &lt;app&gt;\data are copied once.
+    /// </summary>
     public static string ResolveLocalDataDir(string baseDir)
     {
-        var dir = Path.Combine(Path.GetFullPath(baseDir), "data");
+        var legacy = Path.Combine(Path.GetFullPath(baseDir), "data");
+        if (!OperatingSystem.IsWindows())
+            return Directory.CreateDirectory(legacy).FullName;
+
+        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GhostDeck", "data");
         Directory.CreateDirectory(dir);
+        if (!File.Exists(Path.Combine(dir, "agent.config.json")) && Directory.Exists(legacy))
+        {
+            foreach (var file in Directory.GetFiles(legacy, "*.json"))
+            {
+                try { File.Copy(file, Path.Combine(dir, Path.GetFileName(file)), overwrite: false); }
+                catch (IOException) { }
+            }
+        }
         return dir;
     }
 
-    public static string ResolveLocalPluginsDir(string baseDir)
-    {
-        var dir = Path.Combine(Path.GetFullPath(baseDir), "plugins");
-        Directory.CreateDirectory(dir);
-        return dir;
-    }
+    public static string ResolveLocalPluginsDir(string baseDir) =>
+        Path.Combine(Path.GetFullPath(baseDir), "plugins");
 }
 
 public sealed record InstalledAppItem(

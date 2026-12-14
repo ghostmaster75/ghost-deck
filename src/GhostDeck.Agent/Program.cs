@@ -30,10 +30,9 @@ public static class Program
 
     public static async Task<int> Main(string[] args)
     {
-        if (ElevationManager.EnsureElevated(args))
-            return 0;
-
-        ElevationManager.RegisterElevatedTaskIfNeeded(args);
+        // The agent runs as a normal user: only the GhostDeck.Sensors service is privileged.
+        using var instance = new Mutex(true, @"Local\GhostDeckAgent", out var first);
+        if (!first) return 0;
 
         var baseDir = AppContext.BaseDirectory;
         SetupFileLogging(baseDir);
@@ -72,9 +71,21 @@ public static class Program
         });
         tray.Start();
 
-        using var listener = new HttpListener();
+        var listener = new HttpListener();
         listener.Prefixes.Add(prefix);
-        listener.Start();
+        try
+        {
+            listener.Start();
+        }
+        catch (HttpListenerException ex) when (ex.ErrorCode == 5)
+        {
+            // no urlacl reservation (dev run): stay usable on this PC only
+            Console.WriteLine($"[ghost-deck] Access denied on {prefix}: listening on localhost only, the deck cannot connect.");
+            listener = new HttpListener();
+            listener.Prefixes.Add($"http://localhost:{config.HttpPort}/");
+            listener.Start();
+        }
+        using var listenerLifetime = (IDisposable)listener;
 
         // UDP discovery so decks can find the agent without a hardcoded IP.
         await using var discovery = new UdpDiscovery(config);
@@ -144,7 +155,7 @@ public static class Program
                     return;
                 }
                 var wsCtx = await ctx.AcceptWebSocketAsync(null).ConfigureAwait(false);
-                await wsHub.HandleClientAsync(wsCtx.WebSocket, router.RouteAsync, ct).ConfigureAwait(false);
+                await wsHub.HandleClientAsync(wsCtx.WebSocket, router.RouteAsync, ct, req.QueryString["client"] == "studio").ConfigureAwait(false);
                 return;
             }
 
@@ -216,6 +227,28 @@ public static class Program
                     wsClients = wsHub.ConnectedCount,
                     helperConnected = bridge.IsConnected
                 }, ct).ConfigureAwait(false);
+                return;
+            }
+
+            if (req.HttpMethod == "GET" && path == "/api/sensors")
+            {
+                await WriteJsonAsync(res, 200, new
+                {
+                    ok = true,
+                    catalog = plugins.GetSensorCatalog(),
+                    raw = plugins.Telemetry?.GetRawSensors(),
+                    bindings = plugins.Telemetry?.GetBindings()
+                }, ct).ConfigureAwait(false);
+                return;
+            }
+
+            if (req.HttpMethod == "POST" && path == "/api/bindings")
+            {
+                var body = await ReadBodyAsync(req, ct).ConfigureAwait(false);
+                var binding = JsonLineCodec.Decode<Dictionary<string, string>>(body);
+                var ok = binding is not null && binding.TryGetValue("key", out var key)
+                    && plugins.Telemetry?.SetBinding(key, binding.GetValueOrDefault("sensorId")) == true;
+                await WriteJsonAsync(res, ok ? 200 : 400, new { ok }, ct).ConfigureAwait(false);
                 return;
             }
 
@@ -300,6 +333,7 @@ public static class Program
         }
         catch (Exception ex)
         {
+            Console.WriteLine($"[ghost-deck] HTTP 500 {req.HttpMethod} {req.Url?.AbsolutePath}: {ex}");
             await WriteJsonAsync(res, 500, new { ok = false, error = ex.Message }, ct).ConfigureAwait(false);
         }
     }

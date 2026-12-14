@@ -109,6 +109,12 @@ public sealed class SystemTrayHost : IAsyncDisposable
             }
             if (_hIcon == IntPtr.Zero)
             {
+                // icon embedded in the exe by <ApplicationIcon> (resource id 32512): needs no file
+                _hIcon = LoadImageW(GetModuleHandleW(null), "#32512", 1, 32, 32, 0);
+                Console.WriteLine($"[tray] embedded icon hIcon={_hIcon} (file '{_iconPath}')");
+            }
+            if (_hIcon == IntPtr.Zero)
+            {
                 _hIcon = LoadIconW(IntPtr.Zero, new IntPtr(32512));
                 Console.WriteLine($"[tray] fallback LoadIconW hIcon={_hIcon}");
             }
@@ -298,9 +304,6 @@ public sealed class SystemTrayHost : IAsyncDisposable
     [DllImport("kernel32.dll")]
     private static extern uint GetCurrentThreadId();
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr GetModuleHandleW(string? lpModuleName);
-
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern ushort RegisterClassW(ref WNDCLASS lpWndClass);
 
@@ -330,6 +333,9 @@ public sealed class SystemTrayHost : IAsyncDisposable
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern bool PostThreadMessageW(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetModuleHandleW(string? lpModuleName);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadImageW(IntPtr hInst, string lpszName, uint uType, int cxDesired, int cyDesired, uint fuLoad);

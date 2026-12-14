@@ -1,16 +1,40 @@
 param(
     [Parameter(Mandatory = $true)][string]$AppDir,
-    [string]$TaskName = 'GhostDeckAgentElevated',
-    [string]$LogPath = ''
+    [string]$LogPath = '',
+    [switch]$Uninstall
 )
 $ErrorActionPreference = 'Stop'
+$ServiceName = 'GhostDeckSensors'
+$OldTask = 'GhostDeckAgentElevated'
+$RuleName = 'GhostDeck'
+if (-not $LogPath) { $LogPath = Join-Path $AppDir 'setup.log' }
 
 function Log([string]$msg) {
     if ($LogPath) { Add-Content -Path $LogPath -Value ("{0:HH:mm:ss} {1}" -f (Get-Date), $msg) }
 }
 
+
+function Get-AgentPort {
+    foreach ($dir in @((Join-Path $env:LOCALAPPDATA 'GhostDeck\data'), (Join-Path $AppDir 'data'))) {
+        $file = Join-Path $dir 'agent.config.json'
+        if (Test-Path $file) {
+            $cfg = Get-Content $file -Raw | ConvertFrom-Json
+            if ($cfg.httpPort) { return [int]$cfg.httpPort }
+        }
+    }
+    return 5189
+}
+
+if ($Uninstall) {
+    $ErrorActionPreference = 'SilentlyContinue'
+    Stop-Service -Name $ServiceName -Force
+    & sc.exe delete $ServiceName | Out-Null
+    & netsh.exe http delete urlacl "url=http://+:$(Get-AgentPort)/" | Out-Null
+    Remove-NetFirewallRule -DisplayName $RuleName
+    exit 0
+}
+
 try {
-    $exe = Join-Path $AppDir 'GhostDeck.Agent.exe'
     $dataDir = Join-Path $AppDir 'data'
     New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
 
@@ -40,26 +64,39 @@ try {
         Log "seeded default agent.config.json with known apiToken"
     }
 
-    # 3) Register the elevated auto-start task: runs at logon with highest privileges,
-    #    so the agent never shows a UAC prompt at boot.
-    $user = "$env:USERDOMAIN\$env:USERNAME"
-    $action = New-ScheduledTaskAction -Execute $exe -Argument '--no-elevate' -WorkingDirectory $AppDir
-    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
-    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
-    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
-    $settings.ExecutionTimeLimit = 'PT0S'
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
-    Log "task $TaskName registered -> $exe"
+    # 3) Drop the old elevated logon task.
+    if (Get-ScheduledTask -TaskName $OldTask -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $OldTask -Confirm:$false
+        Log "removed scheduled task $OldTask"
+    }
 
-    # 4) Stop any running agent/helper (old build) so the new one can bind the port/COM,
-    #    then start the freshly registered task.
-    Get-Process -Name 'GhostDeck.Agent' -ErrorAction SilentlyContinue | Stop-Process -Force
-    Get-Process -Name 'ghost-deck-helper' -ErrorAction SilentlyContinue | Stop-Process -Force
-    Start-Sleep -Milliseconds 600
-    Start-ScheduledTask -TaskName $TaskName
-    Start-Sleep -Seconds 2
-    $running = Get-Process -Name 'GhostDeck.Agent' -ErrorAction SilentlyContinue
-    if ($running) { Log "agent started (pid $($running.Id))" } else { Log "WARNING: agent process not found after start" }
+    # 4) Sensor service (LocalSystem): the only privileged component.
+    $svcExe = Join-Path $AppDir 'GhostDeck.Sensors.exe'
+    if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
+        New-Service -Name $ServiceName -DisplayName 'GhostDeck Sensors' -BinaryPathName "`"$svcExe`"" -StartupType Automatic | Out-Null
+    }
+    & sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/30000/restart/60000 | Out-Null
+    # Re-assert auto start (an existing service keeps whatever it had), then
+    # verify that it starts AND stays up: a failure must not pass silently.
+    Set-Service -Name $ServiceName -StartupType Automatic
+    Start-Service -Name $ServiceName
+    (Get-Service -Name $ServiceName).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+    Start-Sleep -Seconds 5
+    $state = (Get-Service -Name $ServiceName).Status
+    if ($state -ne 'Running') { throw "service $ServiceName is $state after start" }
+    Log "service $ServiceName running"
+
+    # 5) Let a non-elevated agent listen on the LAN (SDDL: interactive users).
+    $port = Get-AgentPort
+    & netsh.exe http delete urlacl "url=http://+:$port/" | Out-Null
+    & netsh.exe http add urlacl "url=http://+:$port/" 'sddl=D:(A;;GX;;;IU)' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "urlacl reservation failed ($LASTEXITCODE)" }
+
+    # 6) Firewall: local subnet only, not on public networks. UDP = deck discovery.
+    Remove-NetFirewallRule -DisplayName $RuleName -ErrorAction SilentlyContinue
+    foreach ($proto in 'TCP', 'UDP') {
+        New-NetFirewallRule -DisplayName $RuleName -Direction Inbound -Action Allow -Protocol $proto -LocalPort $port -Profile Private,Domain -RemoteAddress LocalSubnet | Out-Null
+    }
 }
 catch {
     Log "ERROR: $($_.Exception.Message)"

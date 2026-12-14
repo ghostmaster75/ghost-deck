@@ -64,6 +64,15 @@ public sealed class UiStore
         PersistLayout();
     }
 
+    /// <summary>Keys actually shown on the deck: nothing else is sent to the device.</summary>
+    public HashSet<string> GetTileKeys()
+    {
+        var keys = _manifests.Values.SelectMany(m => m.Tiles)
+            .Select(t => t.StateKey).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        keys.Add("last_event");
+        return keys;
+    }
+
     public void PersistLayout()
     {
         File.WriteAllText(_layoutFile, JsonSerializer.Serialize(_manifests.Values.ToList(), new JsonSerializerOptions(JsonLineCodec.Options) { WriteIndented = true }));
@@ -103,6 +112,13 @@ public sealed class UiStore
         var values = _state.TryGetValue(pageId, out var pageState)
             ? new Dictionary<string, object?>(pageState)
             : new Dictionary<string, object?>();
+
+        if (clientId != "webui")
+        {
+            var used = GetTileKeys();
+            foreach (var key in values.Keys.Where(k => !used.Contains(k)).ToList())
+                values.Remove(key);
+        }
 
         if (alreadyDelivered)
         {

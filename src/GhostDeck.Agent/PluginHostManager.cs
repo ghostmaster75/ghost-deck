@@ -40,7 +40,8 @@ public sealed class PluginHostManager : IPluginHostContext, IAsyncDisposable
         await RegisterPluginAsync(tel, ct).ConfigureAwait(false);
 
         var pluginsDir = DeckPaths.ResolveLocalPluginsDir(BaseDir);
-        foreach (var dll in Directory.GetFiles(pluginsDir, "*.dll"))
+        var dlls = Directory.Exists(pluginsDir) ? Directory.GetFiles(pluginsDir, "*.dll") : [];
+        foreach (var dll in dlls)
         {
             try
             {
@@ -61,6 +62,8 @@ public sealed class PluginHostManager : IPluginHostContext, IAsyncDisposable
     private async Task RegisterPluginAsync(IDeckPlugin plugin, CancellationToken ct)
     {
         await plugin.InitializeAsync(this, ct).ConfigureAwait(false);
+        if (plugin is ISensorSource source)
+            source.CatalogChanged += () => _ = _wsHub.BroadcastAsync(new { type = "catalog_updated" });
         _plugins[plugin.Id] = plugin;
         foreach (var kind in plugin.SupportedKinds)
             _kindHandlers[kind] = plugin;
@@ -77,7 +80,11 @@ public sealed class PluginHostManager : IPluginHostContext, IAsyncDisposable
         return await plugin.ExecuteAsync(req, ct).ConfigureAwait(false);
     }
 
-    public IReadOnlyList<SensorDefinition> GetSensorCatalog() => TelemetryPlugin.Catalog;
+    public IReadOnlyList<SensorDefinition> GetSensorCatalog() =>
+        _plugins.Values.OfType<ISensorSource>().SelectMany(s => s.Catalog)
+            .DistinctBy(d => d.Key, StringComparer.OrdinalIgnoreCase).ToList();
+
+    public TelemetryPlugin? Telemetry => _telemetryPlugin;
 
     public void IngestTelemetry(IDictionary<string, object?> values)
     {
@@ -104,7 +111,7 @@ public sealed class PluginHostManager : IPluginHostContext, IAsyncDisposable
             batch = new Dictionary<string, object?>(_pending);
             _pending.Clear();
         }
-        _ = _wsHub.BroadcastAsync(new { type = "state_patch", values = batch });
+        _ = _wsHub.BroadcastStateAsync(batch, _uiStore.GetTileKeys());
     }
 
     public void Log(string source, string message)

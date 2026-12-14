@@ -79,7 +79,7 @@ routers) is rendered **exactly** on the device screen — WYSIWYG.
 | Component | Supported |
 |---|---|
 | Handheld / screen | **WT32-SC01 Plus** (ESP32-S3-WROVER-N16R2, 16 MB flash, 2 MB PSRAM, ST7796U 480×320 i80 panel, FT6336U capacitive touch) |
-| Host OS | **Windows 10 / 11, x64** (agent runs elevated via a scheduled task) |
+| Host OS | **Windows 10 / 11, x64** (agent runs as a normal user; sensors in a LocalSystem service) |
 
 The firmware pin mapping is hardcoded for the WT32-SC01 Plus
 (`firmware/wt32-sc01-plus/src/hal.cpp`). Other ESP32-S3 boards with a similar
@@ -108,17 +108,22 @@ administrator account to install.
 2. Run the installer **as administrator**. It installs to
    `C:\Program Files\GhostDeck` and, after install:
    - seeds `data\agent.config.json` with the default API token,
-   - registers the scheduled task **`GhostDeckAgentElevated`** (runs at logon,
-     highest privileges, no console window),
-   - starts the agent immediately.
+   - installs and starts the **`GhostDeckSensors`** service, reserves the HTTP URL
+    and adds the firewall rules; the agent starts at every logon.
 3. Open the dashboard: `http://localhost:5189/` — settings / deck builder:
    `http://localhost:5189/settings`.
 
-The agent needs admin rights to read all sensors; without them some sensors take
-~45 s to appear. The scheduled task handles elevation automatically at every
-boot, so you will never see a UAC prompt.
+Administrator rights are asked **only by the installer**. Hardware sensors are
+read by the `GhostDeckSensors` service (LocalSystem), which publishes them on a
+read-only named pipe; the agent starts at logon as a normal user.
 
-**Uninstall** removes the agent, helper and scheduled task; configuration data
+For development run `GhostDeck.Sensors.exe --console` from an elevated terminal
+(or install the service) and start the agent normally.
+
+Hardware tuning is data, not code: see `profiles\*.json` next to the service.
+Single sensors can be re-mapped from the Settings tab of the dashboard.
+
+**Uninstall** removes the agent, helper and sensor service; configuration data
 (`data\`) is kept unless you tick the "delete configuration data" option.
 
 ## Firmware (WT32-SC01 Plus)

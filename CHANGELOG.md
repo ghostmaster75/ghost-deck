@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- `GhostDeck.Plugin.Template`: a commented, buildable skeleton and step-by-step guide for third-party plugin developers, plus a "Plugin development" section in the README.
+
 ## [1.0.0] - 2026-12-14
 
 ### ⚠️ Breaking changes

@@ -48,7 +48,8 @@ routers) is rendered **exactly** on the device screen — WYSIWYG.
 - **External telemetry push**: `POST /api/telemetry` lets scripts or tools
   (LibreHardwareMonitor, HWiNFO bridges, custom monitors) feed extra values.
 - **Plugin system**: Commands and Telemetry plugins are built in; third-party
-  plugins can be dropped into the `plugins\` folder.
+  plugins can be dropped into the `plugins\` folder — see
+  [Plugin development](#plugin-development).
 - **On-device WiFi setup**: the deck connects to your network from its own
   touchscreen — no reflash needed to change WiFi.
 
@@ -309,13 +310,53 @@ dotnet publish src\GhostDeck.Agent\GhostDeck.Agent.csproj -c Release -r win-x64 
 
 See [Firmware](#firmware-wt32-sc01-plus) above.
 
+## Plugin development
+
+GhostDeck's built-in features (Commands, Telemetry) are themselves plugins. You
+can write your own in C# and drop the compiled DLL into the `plugins\` folder —
+no agent recompile needed. The agent scans that folder at startup and loads every
+type implementing `IDeckPlugin`.
+
+A plugin is a class with a **parameterless constructor**:
+
+```csharp
+public sealed class MyPlugin : IDeckPlugin
+{
+    public string Id => "myplugin";                 // unique, stable
+    public string Name => "My Plugin";
+    public IReadOnlyCollection<string> SupportedKinds { get; } = ["myplugin"];
+
+    public Task InitializeAsync(IPluginHostContext ctx, CancellationToken ct) => Task.CompletedTask;
+    public Task StartBackgroundAsync(CancellationToken ct) => Task.CompletedTask;
+    public Task<ActionExecutionResult> ExecuteAsync(ActionExecutionRequest req, CancellationToken ct)
+        => Task.FromResult(ActionExecutionResult.Success("ok"));
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
+```
+
+- Each string in `SupportedKinds` becomes a route **kind** you can bind to deck
+  buttons / knobs in the Settings UI.
+- `IPluginHostContext` is the whole API surface: `PublishState` (push values to
+  the deck/UI), `Log`, `InvokeHelperAsync` (delegate to the helper for app
+  launches, hotkeys, volume, media keys…), and `DataDir` / `BaseDir`.
+- Optionally implement `ISensorSource` to add entries to the sensor catalog.
+
+**Start from the template** — a fully-commented, buildable skeleton with a
+step-by-step build / install / test guide and a list of gotchas:
+[`plugins-src/GhostDeck.Plugin.Template/README.md`](plugins-src/GhostDeck.Plugin.Template/README.md).
+
+> Plugins run **in-process inside the (non-elevated) agent**. Anything needing the
+> interactive user session (launching apps, sending hotkeys) must go through
+> `InvokeHelperAsync`. Do **not** bundle `GhostDeck.Contracts.dll` with your
+> plugin — the agent's copy is used for dependency resolution.
+
 ## Project layout
 
 ```
 src/GhostDeck.Agent/        Windows agent: HTTP/WS server, web UI, plugin host, tray
 src/GhostDeck.Helper/       Sensor poller (LibreHardwareMonitor + BlackSharp)
 src/GhostDeck.Contracts/    Shared DTOs / constants
-plugins-src/                Built-in plugins (Commands, Telemetry)
+plugins-src/                Built-in plugins (Commands, Telemetry) + Plugin.Template (third-party skeleton)
 firmware/wt32-sc01-plus/    PlatformIO project (LVGL 9.6 + LovyanGFX)
 installer/                  Inno Setup script + post-install PowerShell
 tools/GhostDeck.SimClient/  Simulated deck client for testing without hardware

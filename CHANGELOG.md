@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
 ### ⚠️ Breaking changes
 - Telemetry now requires the new **GhostDeck Sensors** Windows service. Reinstall with the new setup.
 - The agent no longer runs elevated. Configuration, layout and logs moved from `<app>\data` to `%LOCALAPPDATA%\GhostDeck\data`. JSON files are copied once from the old folder next to the executable; if they are not found there, copy them manually.

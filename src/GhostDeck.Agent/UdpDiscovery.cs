@@ -7,39 +7,48 @@ namespace GhostDeck.Agent;
 
 /// <summary>
 /// UDP discovery listener: decks broadcast "GHOSTDECK_DISCOVER" on the LAN and
-/// get back the agent's reachable address + API token, so the firmware never
-/// needs a hardcoded IP. The reply is sent from the same socket that received
+/// get back the agent's reachable address, so the firmware never needs a
+/// hardcoded IP. A paired deck sends "GHOSTDECK_DISCOVER id nonce" and gets a
+/// proof instead of a token; the plain message still gets the legacy token. The reply is sent from the same socket that received
 /// the broadcast, and the host IP is probed from that socket's local endpoint,
 /// so multi-homed PCs answer with the interface the deck actually reached.
 /// </summary>
 public sealed class UdpDiscovery : IAsyncDisposable
 {
     private readonly AgentConfig _config;
+    private readonly PairingService _pairing;
     private readonly CancellationTokenSource _cts = new();
     private UdpClient? _udp;
     private Task? _loop;
 
-    public UdpDiscovery(AgentConfig config)
+    public UdpDiscovery(AgentConfig config, PairingService pairing)
     {
         _config = config;
-        try
-        {
-            _udp = new UdpClient(new IPEndPoint(IPAddress.Any, config.HttpPort));
-            _loop = Task.Run(() => RunAsync(_cts.Token));
-            Console.WriteLine($"[ghost-deck] UDP discovery listening on 0.0.0.0:{config.HttpPort}");
-        }
-        catch (Exception ex)
-        {
-            // Port busy or similar: discovery is a convenience, never fatal.
-            Console.WriteLine($"[ghost-deck] UDP discovery disabled (port {config.HttpPort}): {ex.Message}");
-            _udp = null;
-        }
+        _pairing = pairing;
+        _loop = Task.Run(() => RunAsync(_cts.Token));
     }
 
     private async Task RunAsync(CancellationToken ct)
     {
-        var udp = _udp;
-        if (udp is null) return;
+        // Port busy (another Windows account's agent): retry until it is released.
+        UdpClient? udp = null;
+        var warned = false;
+        while (udp is null)
+        {
+            try
+            {
+                udp = new UdpClient(new IPEndPoint(IPAddress.Any, _config.HttpPort));
+            }
+            catch (Exception ex)
+            {
+                if (!warned) Console.WriteLine($"[ghost-deck] UDP discovery waiting for port {_config.HttpPort}: {ex.Message}");
+                warned = true;
+                try { await Task.Delay(3000, ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
+        _udp = udp;
+        Console.WriteLine($"[ghost-deck] UDP discovery listening on 0.0.0.0:{_config.HttpPort}");
 
         while (!ct.IsCancellationRequested)
         {
@@ -65,13 +74,26 @@ public sealed class UdpDiscovery : IAsyncDisposable
                 host = "127.0.0.1";
             }
 
-            var payload = JsonSerializer.SerializeToUtf8Bytes(new
+            // "GHOSTDECK_DISCOVER id1,id2,... nonce": a deck paired with several accounts
+            // lists all its ids; the proof tells it which of them this agent knows.
+            var parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            object reply;
+            if (parts.Length == 3)
             {
-                type = "discover",
-                host,
-                port = _config.HttpPort,
-                token = _config.ApiToken
-            });
+                string? id = null, proof = null;
+                foreach (var candidate in parts[1].Split(',', 8, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    // host and port are signed too: a relayed proof cannot redirect the deck
+                    proof = _pairing.Proof(candidate, $"{parts[2]}|{host}|{_config.HttpPort}");
+                    if (proof is not null) { id = candidate; break; }
+                }
+                reply = new { type = "discover", host, port = _config.HttpPort, id, proof };
+            }
+            else
+            {
+                reply = new { type = "discover", host, port = _config.HttpPort, token = _config.ApiToken };
+            }
+            var payload = JsonSerializer.SerializeToUtf8Bytes(reply, reply.GetType());
 
             try { await udp.SendAsync(payload, payload.Length, result.RemoteEndPoint).ConfigureAwait(false); }
             catch { /* deck vanished mid-reply; ignore */ }

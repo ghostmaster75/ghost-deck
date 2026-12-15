@@ -15,12 +15,13 @@
 #include "hal.h"
 #include "wifi_prov.h"
 #include "agent_discover.h"
+#include "pairing.h"
 #include "deck.h"
 #include "splash.h"
 
 static const int BOOT_BTN_PIN = 0; /* WT32-SC01 Plus BOOT button */
 
-enum Mode { MODE_BOOT, MODE_WIFI_SETUP, MODE_CONNECTING, MODE_AGENT_MISSING, MODE_DECK };
+enum Mode { MODE_BOOT, MODE_WIFI_SETUP, MODE_CONNECTING, MODE_AGENT_MISSING, MODE_PAIRING, MODE_DECK };
 static Mode g_mode = MODE_BOOT;
 
 /* ------------------------------------------------------------------ */
@@ -69,9 +70,28 @@ static void start_connecting() {
 
 /* WiFi is up: find the agent (UDP discovery, NVS cache as fallback) and start
  * the deck. On total failure show a retry screen instead of the deck. */
+/* manual = the user asked for it (Associa button): do not jump back to the deck
+ * on our own for a couple of minutes, the same time the PIN stays valid. */
+static uint32_t s_manual_until = 0;
+
+static void start_pairing(bool manual) {
+    s_manual_until = manual ? millis() + 120000 : 0;
+    g_mode = MODE_PAIRING;
+    pairing_show([]() { g_deck_reconfig_wifi = true; });
+}
+
 static void start_deck() {
     Serial.println("[main] discovering GhostDeck agent...");
-    if (!agent_discover(3000) && !agent_creds_load()) {
+    /* load the pairing and cached endpoint first: discovery needs the device id */
+    bool cached = agent_creds_load();
+    bool found  = agent_discover(3000);
+    if (!found && g_agent_unknown) {
+        /* an agent answers but does not know this deck (another account, or revoked) */
+        Serial.println("[main] agent does not know this deck: asking for the PIN");
+        start_pairing(false);
+        return;
+    }
+    if (!found && !cached) {
         Serial.println("[main] agent not found (no reply, no cached credentials)");
         g_mode = MODE_AGENT_MISSING;
         if (g_conn_lbl) lv_label_set_text(g_conn_lbl,
@@ -81,6 +101,11 @@ static void start_deck() {
         return;
     }
     Serial.printf("[main] agent endpoint: %s:%u\n", g_agent_host, (unsigned)g_agent_port);
+    if (!agent_paired()) {
+        Serial.println("[main] deck not paired: asking for the PIN");
+        start_pairing(false);
+        return;
+    }
     g_mode = MODE_DECK;
     deck_init();
 }
@@ -156,7 +181,77 @@ void setup() {
     }
 }
 
+/* Turn the backlight off when the agent has been gone for a while. The WiFi
+ * setup screen never goes dark; a touch keeps any screen on for a while. */
+static void update_screen() {
+    static uint32_t last_online = millis();
+    static uint32_t wake_until  = 0;
+    uint32_t now = millis();
+
+    /* setup and pairing screens never go dark */
+    if (g_mode == MODE_WIFI_SETUP || g_mode == MODE_PAIRING || (g_mode == MODE_DECK && deck_online())) last_online = now;
+    if (hal_take_touch()) wake_until = now + SCREEN_WAKE_MS;
+
+    hal_screen_set(now - last_online < SCREEN_OFF_AFTER_MS || (int32_t)(wake_until - now) > 0);
+}
+
+/* Without cached credentials nothing else retries: do it here, so the deck
+ * comes back by itself when the PC is switched on. */
+static void retry_missing_agent() {
+    static uint32_t last_try = 0;
+    if (millis() - last_try < AGENT_RETRY_MS) return;
+    last_try = millis();
+    if (agent_discover(1500)) start_deck();
+}
+
+static void handle_pairing() {
+    char pin[8];
+    if (!pairing_take_pin(pin)) return;
+    pairing_set_status("Verifica in corso...");
+    PairResult r = agent_pair(pin);
+    if (r == PAIR_UNREACHABLE && agent_discover(2000)) r = agent_pair(pin);  /* the PC may have a new IP */
+    if (r == PAIR_OK) {
+        g_mode = MODE_DECK;
+        deck_init();
+    } else if (r == PAIR_BAD_PIN) {
+        pairing_set_status("PIN errato o scaduto");
+    } else {
+        pairing_set_status("PC non raggiungibile");
+    }
+}
+
+/* While the PIN screen is up, keep looking for an agent that knows this deck:
+ * after a reboot, or when the Windows account on the PC changes back. */
+static void rejoin_known_agent() {
+    static uint32_t last_try = 0;
+    if ((int32_t)(s_manual_until - millis()) > 0 || !pairing_idle()) return;
+    if (millis() - last_try < 10000) return;
+    last_try = millis();
+    if (agent_discover(1000)) {
+        Serial.println("[main] a known agent is back: leaving the PIN screen");
+        g_mode = MODE_DECK;
+        deck_init();
+    }
+}
+
 void loop() {
+    if (g_mode == MODE_DECK && g_deck_unpaired) {
+        /* The agent answering now rejected our token. Not necessarily revoked: it can
+         * be another Windows account. Nothing is deleted; discover again, which picks
+         * the right pairing or asks for a PIN. */
+        g_deck_unpaired = false;
+        static uint32_t last_reauth = 0;
+        bool again = millis() - last_reauth < 30000;
+        last_reauth = millis();
+        deck_deinit();
+        if (again) start_pairing(false); else start_deck();
+    }
+    if (g_mode == MODE_DECK && g_deck_repair) {
+        g_deck_repair = false;
+        deck_deinit();
+        start_pairing(true);
+    }
+
     if (g_deck_reconfig_wifi) {
         g_deck_reconfig_wifi = false;
         reconfigure_wifi();
@@ -178,6 +273,10 @@ void loop() {
     }
 
     if (g_mode == MODE_DECK) deck_loop();
+    if (g_mode == MODE_AGENT_MISSING) retry_missing_agent();
+    if (g_mode == MODE_PAIRING) { handle_pairing(); rejoin_known_agent(); }
+
+    update_screen();
 
     delay(5);
 }

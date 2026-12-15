@@ -24,6 +24,8 @@
 #include <cmath>
 
 volatile bool g_deck_reconfig_wifi = false;
+volatile bool g_deck_unpaired      = false;
+volatile bool g_deck_repair        = false;
 
 /* ------------------------------------------------------------------ */
 /* Data model                                                          */
@@ -459,6 +461,7 @@ static bool fetch_manifests() {
     int code = http.GET();
     if (code != HTTP_CODE_OK) {
         Serial.printf("[deck] /api/pages HTTP %d\n", code);
+        if (code == 401) g_deck_unpaired = true;
         http.end();
         return false;
     }
@@ -979,6 +982,27 @@ static void status_wifi_click_cb(lv_event_t* e) {
     g_deck_reconfig_wifi = true;
 }
 
+static void status_pair_click_cb(lv_event_t* e) {
+    g_deck_repair = true;
+}
+
+/* While offline, ask the agent whether it still accepts our token: a revoked
+ * deck gets 401 (a fake or missing agent gives nothing and changes nothing). */
+static void check_still_paired() {
+    if (g_agent_host[0] == 0) return;
+    HTTPClient http;
+    http.setConnectTimeout(1000);
+    http.setTimeout(1500);
+    http.begin(String("http://") + g_agent_host + ":" + String(g_agent_port) +
+               "/api/pages?token=" + g_agent_token);
+    int code = http.GET();
+    http.end();
+    if (code == 401) {
+        Serial.println("[deck] token rejected: pairing revoked");
+        g_deck_unpaired = true;
+    }
+}
+
 static void build_status_page() {
     Page pg;
     pg.pageId = STATUS_PAGE_ID;
@@ -1031,8 +1055,8 @@ static void build_status_page() {
     lv_obj_align(g_st_heap, LV_ALIGN_TOP_RIGHT, -24, 188);
 
     lv_obj_t* btn = lv_button_create(pg.screen);
-    lv_obj_set_size(btn, 160, 40);
-    lv_obj_align(btn, LV_ALIGN_BOTTOM_MID, 0, -24);
+    lv_obj_set_size(btn, 140, 40);
+    lv_obj_align(btn, LV_ALIGN_BOTTOM_LEFT, 24, -24);
     lv_obj_set_style_bg_color(btn, lv_color_hex(0x1f2937), LV_PART_MAIN);
     lv_obj_set_style_radius(btn, 10, LV_PART_MAIN);
     lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
@@ -1041,6 +1065,18 @@ static void build_status_page() {
     lv_obj_set_style_text_color(bl, lv_color_hex(0xf8fafc), LV_PART_MAIN);
     lv_obj_center(bl);
     lv_obj_add_event_cb(btn, status_wifi_click_cb, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t* pbtn = lv_button_create(pg.screen);
+    lv_obj_set_size(pbtn, 140, 40);
+    lv_obj_align(pbtn, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
+    lv_obj_set_style_bg_color(pbtn, lv_color_hex(0x1f2937), LV_PART_MAIN);
+    lv_obj_set_style_radius(pbtn, 10, LV_PART_MAIN);
+    lv_obj_set_style_border_width(pbtn, 0, LV_PART_MAIN);
+    lv_obj_t* pl = lv_label_create(pbtn);
+    lv_label_set_text(pl, "Associa");
+    lv_obj_set_style_text_color(pl, lv_color_hex(0xf8fafc), LV_PART_MAIN);
+    lv_obj_center(pl);
+    lv_obj_add_event_cb(pbtn, status_pair_click_cb, LV_EVENT_CLICKED, NULL);
 
     g_pages.push_back(pg);
 }
@@ -1210,6 +1246,8 @@ void deck_init() {
     Serial.println("[deck] init done");
 }
 
+bool deck_online() { return g_ws_connected; }
+
 void deck_loop() {
     g_ws.loop();
 
@@ -1224,6 +1262,11 @@ void deck_loop() {
                 ws_begin();
                 g_pending_manifest_refresh = true;  /* rebuild against the new endpoint */
             }
+        }
+        static uint32_t last_auth_check = 0;
+        if (millis() - g_ws_down_since > 5000 && millis() - last_auth_check > 30000) {
+            last_auth_check = millis();
+            check_still_paired();
         }
     } else {
         g_ws_down_since = 0;

@@ -15,20 +15,36 @@ public sealed class WebSocketHub : IAsyncDisposable
     // browser preview clients (/ws?client=studio) receive every value
     private readonly ConcurrentDictionary<string, bool> _studio = new();
 
+    // sockets opened with a paired device token, to drop them on revoke
+    private readonly ConcurrentDictionary<string, (string DeviceId, CancellationTokenSource Cts)> _devices = new();
+
+    public void DisconnectDevice(string deviceId)
+    {
+        foreach (var (id, device) in _devices)
+        {
+            if (device.DeviceId != deviceId) continue;
+            _clients.TryRemove(id, out var ws);
+            device.Cts.Cancel(); // ends the read loop: no further input is accepted
+            ws?.Abort();
+        }
+    }
+
     public int ConnectedCount => _clients.Count(kv => kv.Value.State == WebSocketState.Open);
 
-    public async Task HandleClientAsync(WebSocket ws, Func<HwInputEvent, CancellationToken, Task<object>> onInput, CancellationToken ct, bool studio = false)
+    public async Task HandleClientAsync(WebSocket ws, Func<HwInputEvent, CancellationToken, Task<object>> onInput, CancellationToken ct, bool studio = false, string? deviceId = null)
     {
         var id = Guid.NewGuid().ToString("N");
         if (studio) _studio[id] = true;
+        using var session = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        if (deviceId is not null) _devices[id] = (deviceId, session);
         _clients[id] = ws;
         var buffer = new byte[4096];
 
         try
         {
-            while (!ct.IsCancellationRequested && ws.State == WebSocketState.Open)
+            while (!session.IsCancellationRequested && ws.State == WebSocketState.Open)
             {
-                var result = await ws.ReceiveAsync(buffer, ct).ConfigureAwait(false);
+                var result = await ws.ReceiveAsync(buffer, session.Token).ConfigureAwait(false);
                 if (result.MessageType == WebSocketMessageType.Close) break;
                 if (result.MessageType != WebSocketMessageType.Text) continue;
 
@@ -59,6 +75,7 @@ public sealed class WebSocketHub : IAsyncDisposable
         {
             _clients.TryRemove(id, out _);
             _studio.TryRemove(id, out _);
+            _devices.TryRemove(id, out _);
             if (ws.State is WebSocketState.Open or WebSocketState.CloseReceived)
             {
                 try { await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None).ConfigureAwait(false); } catch { }

@@ -33,3 +33,8 @@ void hal_init(void);
  * button handlers can ignore the click that accompanies the gesture. */
 extern volatile int8_t  g_swipe_pending;
 extern volatile bool    g_suppress_click;
+
+/* Backlight on/off; LVGL keeps running underneath. */
+void hal_screen_set(bool on);
+/* True if the panel was touched since the last call. */
+bool hal_take_touch(void);

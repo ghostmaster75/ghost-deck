@@ -3,9 +3,21 @@
 ## [Unreleased]
 
 ### Added
+- Firmware: the deck turns its backlight off when the agent is unreachable for 30 s.
+- PIN pairing: start it from the Settings tab, type the PIN on the deck. Each deck gets its own revocable token, limited to the deck endpoints; the token is kept in the deck's flash. A revoked deck returns to the PIN screen.
+- The deck verifies the agent (HMAC proof in the discovery reply) before trusting its address.
+- "Associa" button on the deck status page to pair again.
+- A deck can hold up to 4 pairings (for instance one per Windows account on the same PC) and picks the one the answering agent knows. A rejected token never deletes a pairing.
+- While the PIN screen is shown, the deck rejoins by itself when an agent that knows it comes back.
 - `GhostDeck.Plugin.Template`: a commented, buildable skeleton and step-by-step guide for third-party plugin developers, plus a "Plugin development" section in the README.
 
+### Security
+- Requests from foreign web origins to the local API are rejected.
+- The API token is no longer written to `agent.log`.
+
 ### Fixed
+- Pairing the same deck twice listed it twice: the old entry is now replaced.
+- A second agent (another Windows account) no longer gives up when port 5189 is taken: it waits and takes over once it is free.
 - Motherboard fan speeds could read as zero (and fan controls stuck at 100%) when the GhostDeck Sensors service started before the SuperIO chip was ready. The service now starts as *delayed-automatic*, and if all board fans still read zero it re-opens the hardware driver with a bounded retry backoff (10/30/60/120/300 s).
 
 ## [1.0.0] - 2026-12-14

@@ -440,6 +440,12 @@
 
   <div id="tabSettings" class="hidden">
     <div class="card">
+      <h3 style="margin-top:0">Dispositivi associati</h3>
+      <button class="primary" onclick="startPairing()">Associa dispositivo</button>
+      <div id="pairPin" style="font-size:2rem;letter-spacing:.3em;margin-top:8px"></div>
+      <div id="pairList" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
       <h3 style="margin-top:0">Sensori: abbinamento manuale</h3>
       <div class="row">
         <div><label>Chiave</label><select id="bindKey"></select></div>
@@ -635,6 +641,7 @@
       }
       connectWs();
       reloadCatalog();
+      refreshPairing();
     }
 
     function currentPage() {
@@ -1744,6 +1751,44 @@
       const online = Number(state.values.sensor_service) === 1;
       document.getElementById('statusBadge').textContent =
         `${state.status} • Sensori: ${online ? 'OK' : 'SERVIZIO NON RAGGIUNGIBILE'}`;
+    }
+
+    let pairTimer = null;
+    let pairPin = '';
+
+    async function refreshPairing() {
+      const resp = await fetch('/api/pairing');
+      if (!resp.ok) {
+        document.getElementById('pairList').textContent = 'Gestione disponibile solo dal PC dell’agent.';
+        return;
+      }
+      const res = await resp.json();
+      document.getElementById('pairPin').textContent = pairPin && res.secondsLeft ? `${pairPin}  (${res.secondsLeft}s)` : '';
+      const list = document.getElementById('pairList');
+      list.replaceChildren(...res.devices.map(d => {
+        const row = document.createElement('div');
+        const text = document.createElement('span');
+        text.textContent = `${d.name} · ${new Date(d.createdAt).toLocaleString()} `;
+        const button = document.createElement('button');
+        button.textContent = 'Revoca';
+        button.onclick = async () => {
+          await fetch('/api/pairing/revoke?id=' + encodeURIComponent(d.id), { method: 'POST' });
+          await refreshPairing();
+        };
+        row.append(text, button);
+        return row;
+      }));
+      if (!res.devices.length) list.textContent = 'Nessun dispositivo associato';
+      if (!res.secondsLeft && pairTimer) { clearInterval(pairTimer); pairTimer = null; pairPin = ''; }
+    }
+
+    async function startPairing() {
+      const resp = await fetch('/api/pairing/start', { method: 'POST' });
+      if (!resp.ok) return refreshPairing();
+      pairPin = (await resp.json()).pin;
+      clearInterval(pairTimer);
+      pairTimer = setInterval(refreshPairing, 1000);
+      await refreshPairing();
     }
 
     function connectWs() {

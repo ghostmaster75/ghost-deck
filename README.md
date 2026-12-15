@@ -124,6 +124,46 @@ For development run `GhostDeck.Sensors.exe --console` from an elevated terminal
 Hardware tuning is data, not code: see `profiles\*.json` next to the service.
 Single sensors can be re-mapped from the Settings tab of the dashboard.
 
+### Sensors show up a couple of minutes after boot
+
+This is expected. The `GhostDeckSensors` service uses **delayed automatic start**,
+because reading the motherboard chip too early can leave every fan at 0 RPM.
+
+If you prefer not to wait, run this from an **administrator** PowerShell and reboot:
+
+```powershell
+sc.exe config GhostDeckSensors start= auto
+```
+
+If the fans then read 0, the service tries to reopen the sensors by itself (up to
+5 times, see `sensors.log`). If they stay at 0, restore the default:
+
+```powershell
+sc.exe config GhostDeckSensors start= delayed-auto
+```
+
+Running the installer again restores the delayed start.
+
+### The deck does not connect
+
+Check that the Windows network is set to **Private**, and that third-party
+antivirus or firewall software (Avast, for instance) treats it as trusted: their
+firewall ignores the Windows rules added by the installer. The agent uses port
+5189, TCP and UDP.
+
+If the screen is off, the deck cannot reach the agent: touch it to wake it up.
+
+### Several Windows accounts on the same PC
+
+Each account runs its own agent with its own list of paired decks, and only one agent
+at a time can own port 5189. A second one waits and takes over as soon as the first is
+closed (sign out, or "Exit" from its tray icon). With fast user switching the first
+agent stays alive, so quit it before using the deck from the other account.
+
+The deck remembers up to 4 pairings. When the answering agent does not know it, it shows
+the PIN screen: pair it from that account's dashboard (Settings, "Associa dispositivo").
+The older pairings are kept, and the deck returns to them by itself.
+
 **Uninstall** removes the agent, helper and sensor service; configuration data
 (`data\`) is kept unless you tick the "delete configuration data" option.
 

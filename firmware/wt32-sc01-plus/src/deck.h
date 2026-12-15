@@ -16,6 +16,13 @@ void deck_init(void);
  * LED. Call from loop() while the deck is the active mode. */
 void deck_loop(void);
 
+/* Set when the agent rejected our token (revoked), or the user asked to pair again. */
+extern volatile bool g_deck_unpaired;
+extern volatile bool g_deck_repair;
+
+/* True while the WebSocket to the agent is up. */
+bool deck_online(void);
+
 /* Tear down the deck screen + WS (called before rebuilding or reconfiguring). */
 void deck_deinit(void);
 

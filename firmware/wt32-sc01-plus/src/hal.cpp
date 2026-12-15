@@ -117,9 +117,34 @@ static void lv_flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_m
 /* ---------------------------------------------------------------------------
  * LVGL pointer input read callback. Reports touch position/state and detects
  * horizontal swipes (|dx| > threshold and |dx| > |dy|) for page changes. */
+static bool g_screen_on     = true;
+static bool g_touched       = false;  /* read and cleared by hal_take_touch() */
+static bool g_swallow_touch = false;  /* the touch that wakes must not click */
+
+void hal_screen_set(bool on) {
+  if (on == g_screen_on) return;
+  g_screen_on = on;
+  lcd->setBrightness(on ? 255 : 0);
+}
+
+bool hal_take_touch(void) {
+  bool touched = g_touched;
+  g_touched = false;
+  return touched;
+}
+
 static void lv_touch_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
   lgfx::touch_point_t tp;
   uint_fast8_t n = lcd->getTouch(&tp, 1);
+
+  bool pressed = n > 0 && tp.x >= 0 && tp.y >= 0;
+  if (pressed) g_touched = true;
+  if (pressed && !g_screen_on) g_swallow_touch = true;
+  if (g_swallow_touch) {
+    data->state = LV_INDEV_STATE_RELEASED;
+    if (!pressed) g_swallow_touch = false;
+    return;
+  }
 
   if (n > 0 && tp.x >= 0 && tp.y >= 0) {
     data->state   = LV_INDEV_STATE_PRESSED;

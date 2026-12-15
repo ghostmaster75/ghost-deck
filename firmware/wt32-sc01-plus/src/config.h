@@ -13,6 +13,11 @@
 #define AGENT_PORT  5189                          /* agent HTTP/WS/UDP port */
 #define AGENT_DISCOVER_MSG        "GHOSTDECK_DISCOVER"
 #define AGENT_DISCOVER_LOCAL_PORT 5190            /* deck's UDP source port */
+/* Backlight off when the agent is unreachable (PC off or asleep). */
+#define SCREEN_OFF_AFTER_MS    30000  /* without agent */
+#define SCREEN_WAKE_MS         30000  /* on after a touch */
+#define AGENT_RETRY_MS         30000  /* "agent not found" screen */
+
 #define AGENT_NVS_NAMESPACE       "ghostagent"
 
 /* ---- WiFi provisioning (NVS) --------------------------------------------

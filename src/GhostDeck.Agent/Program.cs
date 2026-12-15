@@ -49,6 +49,7 @@ public static class Program
         Console.WriteLine($"[ghost-deck] Helper IPC ready ({pong.Type})");
 
         await using var wsHub = new WebSocketHub();
+        var pairing = new PairingService(DeckPaths.ResolveLocalDataDir(baseDir));
         await using var plugins = new PluginHostManager(baseDir, bridge, uiStore, wsHub);
         await plugins.LoadAllAsync(cts.Token).ConfigureAwait(false);
 
@@ -71,30 +72,17 @@ public static class Program
         });
         tray.Start();
 
-        var listener = new HttpListener();
-        listener.Prefixes.Add(prefix);
-        try
-        {
-            listener.Start();
-        }
-        catch (HttpListenerException ex) when (ex.ErrorCode == 5)
-        {
-            // no urlacl reservation (dev run): stay usable on this PC only
-            Console.WriteLine($"[ghost-deck] Access denied on {prefix}: listening on localhost only, the deck cannot connect.");
-            listener = new HttpListener();
-            listener.Prefixes.Add($"http://localhost:{config.HttpPort}/");
-            listener.Start();
-        }
+        var listener = await StartListenerAsync(prefix, config.HttpPort, cts.Token).ConfigureAwait(false);
+        if (listener is null) return 0;
         using var listenerLifetime = (IDisposable)listener;
 
         // UDP discovery so decks can find the agent without a hardcoded IP.
-        await using var discovery = new UdpDiscovery(config);
+        await using var discovery = new UdpDiscovery(config, pairing);
 
         Console.WriteLine($"[ghost-deck] Studio:   {prefix}");
         Console.WriteLine($"[ghost-deck] Settings: {settingsUrl}");
         Console.WriteLine($"[ghost-deck] Scanned installed apps: {_scannedApps.Count}");
         Console.WriteLine($"[ghost-deck] Local data folder: {DeckPaths.ResolveLocalDataDir(baseDir)}");
-        Console.WriteLine($"[ghost-deck] API Token (for non-localhost devices): {config.ApiToken}");
 
         using var reg = cts.Token.Register(() => { try { listener.Stop(); } catch { } });
 
@@ -104,14 +92,79 @@ public static class Program
             try { ctx = await listener.GetContextAsync().ConfigureAwait(false); }
             catch { break; }
 
-            _ = Task.Run(() => HandleHttpAsync(ctx, baseDir, config, uiStore, router, bridge, plugins, wsHub, serial, cts.Token), cts.Token);
+            _ = Task.Run(() => HandleHttpAsync(ctx, baseDir, config, uiStore, router, bridge, plugins, wsHub, serial, pairing, cts.Token), cts.Token);
         }
 
         Console.WriteLine("[ghost-deck] Clean shutdown complete.");
         return 0;
     }
 
-    private static bool IsAuthorized(HttpListenerRequest req, AgentConfig config)
+    /// <summary>
+    /// A web page open in the user's browser also connects from loopback: refuse
+    /// foreign origins and host names (CSRF, DNS rebinding). Remote clients are not
+    /// affected (the deck's WebSocket library sends Origin: file://).
+    /// </summary>
+    /// <summary>
+    /// With several Windows accounts signed in, another agent may already own the port:
+    /// wait for it instead of giving up, and take over as soon as it is released.
+    /// </summary>
+    private static async Task<HttpListener?> StartListenerAsync(string prefix, int port, CancellationToken ct)
+    {
+        var warned = false;
+        while (!ct.IsCancellationRequested)
+        {
+            var listener = new HttpListener();
+            listener.Prefixes.Add(prefix);
+            try
+            {
+                listener.Start();
+                return listener;
+            }
+            catch (HttpListenerException ex) when (ex.ErrorCode == 5)
+            {
+                // no urlacl reservation (dev run): stay usable on this PC only
+                Console.WriteLine($"[ghost-deck] Access denied on {prefix}: listening on localhost only, the deck cannot connect.");
+                var local = new HttpListener();
+                local.Prefixes.Add($"http://localhost:{port}/");
+                local.Start();
+                return local;
+            }
+            catch (HttpListenerException ex)
+            {
+                listener.Close();
+                if (!warned)
+                    Console.WriteLine($"[ghost-deck] Port {port} is in use (another Windows account?): waiting for it ({ex.Message})");
+                warned = true;
+                try { await Task.Delay(3000, ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) { }
+            }
+        }
+        return null;
+    }
+
+    private static bool IsForeignLocalRequest(HttpListenerRequest req)
+    {
+        if (req.RemoteEndPoint?.Address is not { } ip || !IPAddress.IsLoopback(ip)) return false;
+        var host = req.Headers["Host"] ?? "";
+        var name = req.Url?.Host ?? "";
+        if (name is not ("localhost" or "127.0.0.1" or "[::1]")) return true;
+        var origin = req.Headers["Origin"];
+        return origin is not null && !origin.Equals($"http://{host}", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? TokenOf(HttpListenerRequest req)
+    {
+        var header = req.Headers["Authorization"];
+        return !string.IsNullOrWhiteSpace(header) && header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+            ? header["Bearer ".Length..].Trim()
+            : req.QueryString["token"];
+    }
+
+    /// <summary>What a paired deck may call: nothing that reads or changes the configuration.</summary>
+    private static bool IsDeckEndpoint(HttpListenerRequest req, string path) => (req.HttpMethod, path) is
+        ("GET", "/api/pages") or ("GET", "/ui/sync") or ("POST", "/hw_input") or ("GET", "/ws");
+
+    private static bool IsAuthorized(HttpListenerRequest req, AgentConfig config, PairingService pairing, string path)
     {
         var remoteIp = req.RemoteEndPoint?.Address;
         if (remoteIp is not null && IPAddress.IsLoopback(remoteIp))
@@ -120,12 +173,11 @@ public static class Program
         if (!config.RequireTokenForRemote)
             return true;
 
-        var header = req.Headers["Authorization"];
-        if (!string.IsNullOrWhiteSpace(header) && header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-            return header["Bearer ".Length..].Trim() == config.ApiToken;
-
-        var qToken = req.QueryString["token"];
-        return !string.IsNullOrWhiteSpace(qToken) && qToken == config.ApiToken;
+        var token = TokenOf(req);
+        if (string.IsNullOrWhiteSpace(token)) return false;
+        // legacy shared token (removed once every deck is paired)
+        if (token == config.ApiToken) return true;
+        return IsDeckEndpoint(req, path) && pairing.DeviceIdFor(token) is not null;
     }
 
     private static async Task HandleHttpAsync(
@@ -138,6 +190,7 @@ public static class Program
         PluginHostManager plugins,
         WebSocketHub wsHub,
         SerialBridge serial,
+        PairingService pairing,
         CancellationToken ct)
     {
         var req = ctx.Request;
@@ -146,16 +199,22 @@ public static class Program
 
         try
         {
+            if (IsForeignLocalRequest(req))
+            {
+                await WriteJsonAsync(res, 403, new { ok = false, error = "forbidden origin" }, ct).ConfigureAwait(false);
+                return;
+            }
+
             if (req.IsWebSocketRequest && path == "/ws")
             {
-                if (!IsAuthorized(req, config))
+                if (!IsAuthorized(req, config, pairing, path))
                 {
                     res.StatusCode = 401;
                     res.Close();
                     return;
                 }
                 var wsCtx = await ctx.AcceptWebSocketAsync(null).ConfigureAwait(false);
-                await wsHub.HandleClientAsync(wsCtx.WebSocket, router.RouteAsync, ct, req.QueryString["client"] == "studio").ConfigureAwait(false);
+                await wsHub.HandleClientAsync(wsCtx.WebSocket, router.RouteAsync, ct, req.QueryString["client"] == "studio", pairing.DeviceIdFor(TokenOf(req))).ConfigureAwait(false);
                 return;
             }
 
@@ -177,7 +236,56 @@ public static class Program
                 }
             }
 
-            if (!IsAuthorized(req, config))
+            // The only unauthenticated API: useless unless a pairing window is open.
+            if (req.HttpMethod == "POST" && path == "/api/pair")
+            {
+                (string Token, string Id, List<string> Replaced)? paired = null;
+                if (req.ContentLength64 is > 0 and <= 512)
+                {
+                    var body = await ReadBodyAsync(req, ct).ConfigureAwait(false);
+                    try
+                    {
+                        var data = JsonLineCodec.Decode<Dictionary<string, string>>(body);
+                        paired = pairing.TryPair(data?.GetValueOrDefault("pin"), data?.GetValueOrDefault("name"));
+                    }
+                    catch (System.Text.Json.JsonException) { }
+                }
+                foreach (var old in paired?.Replaced ?? []) wsHub.DisconnectDevice(old);
+                Console.WriteLine($"[pairing] request from {req.RemoteEndPoint?.Address}: {(paired is null ? "refused" : "paired")}");
+                await WriteJsonAsync(res, paired is null ? 403 : 200, new { ok = paired is not null, token = paired?.Token, deviceId = paired?.Id }, ct).ConfigureAwait(false);
+                return;
+            }
+
+            // Managing pairings is possible only on this PC.
+            if (path.StartsWith("/api/pairing", StringComparison.Ordinal))
+            {
+                if (req.RemoteEndPoint?.Address is not { } ip || !IPAddress.IsLoopback(ip))
+                {
+                    await WriteJsonAsync(res, 403, new { ok = false, error = "local only" }, ct).ConfigureAwait(false);
+                    return;
+                }
+                if (req.HttpMethod == "GET" && path == "/api/pairing")
+                {
+                    await WriteJsonAsync(res, 200, new { ok = true, secondsLeft = pairing.SecondsLeft, devices = pairing.Devices() }, ct).ConfigureAwait(false);
+                    return;
+                }
+                if (req.HttpMethod == "POST" && path == "/api/pairing/start")
+                {
+                    var pin = pairing.Start();
+                    await WriteJsonAsync(res, 200, new { ok = true, pin, secondsLeft = pairing.SecondsLeft }, ct).ConfigureAwait(false);
+                    return;
+                }
+                if (req.HttpMethod == "POST" && path == "/api/pairing/revoke")
+                {
+                    var id = req.QueryString["id"];
+                    var ok = pairing.Revoke(id);
+                    if (ok) wsHub.DisconnectDevice(id!);
+                    await WriteJsonAsync(res, ok ? 200 : 404, new { ok }, ct).ConfigureAwait(false);
+                    return;
+                }
+            }
+
+            if (!IsAuthorized(req, config, pairing, path))
             {
                 await WriteJsonAsync(res, 401, new { ok = false, error = "unauthorized" }, ct).ConfigureAwait(false);
                 return;

@@ -108,7 +108,6 @@ administrator account to install.
    [Building the installer](#building-the-installer)).
 2. Run the installer **as administrator**. It installs to
    `C:\Program Files\GhostDeck` and, after install:
-   - seeds `data\agent.config.json` with the default API token,
    - installs and starts the **`GhostDeckSensors`** service, reserves the HTTP URL
     and adds the firewall rules; the agent starts at every logon.
 3. Open the dashboard: `http://localhost:5189/` — settings / deck builder:
@@ -171,13 +170,18 @@ The older pairings are kept, and the deck returns to them by itself.
 
 ### Configure
 
-Nothing to configure — the deck **auto-discovers** the agent on the LAN.
+Nothing to configure — the deck **auto-discovers** the agent on the LAN and is
+then **paired with a PIN**.
 
 On boot the deck broadcasts a UDP discovery message; the agent (listening on
-UDP port 5189) replies with its IP, port and API token. The deck stores them in
-NVS, so subsequent boots connect immediately. If the WebSocket drops for more
-than 20 s (e.g. the PC got a new DHCP address), the deck re-discovers
-automatically.
+UDP port 5189) replies with its IP and port, never with a token. A deck that is
+not paired shows a PIN screen: on the PC open the dashboard, Settings, "Associa
+dispositivo", and type the 6-digit PIN on the deck (valid 2 minutes, 5 attempts).
+The agent then issues a token for that deck alone, which can be revoked from the
+same page. The deck keeps its pairings in NVS, so subsequent boots connect
+immediately, and it verifies the agent's identity at every discovery. If the
+WebSocket drops for more than 20 s (e.g. the PC got a new DHCP address), the deck
+re-discovers automatically.
 
 If discovery fails (e.g. agent not running yet), the deck shows an
 "Agent not found" screen with a **Retry** button.

@@ -1,7 +1,7 @@
 /* agent_discover.h — UDP discovery of the GhostDeck agent.
  *
  * The deck broadcasts "GHOSTDECK_DISCOVER" on the LAN; the agent replies with
- * {"type":"discover","host":...,"port":...}. A paired deck sends
+ * {"type":"discover","host":...,"port":...} (no token, ever). A paired deck sends
  * "GHOSTDECK_DISCOVER <id1,id2,...> <nonce>" and accepts only a reply carrying
  * a valid "proof" (see pair_crypto.h), so a fake agent cannot take its token.
  * Pairing: POST /api/pair with the PIN shown on the PC returns a per-device

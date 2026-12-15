@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-15
+
 ### Added
 - Firmware: the deck turns its backlight off when the agent is unreachable for 30 s.
 - PIN pairing: start it from the Settings tab, type the PIN on the deck. Each deck gets its own revocable token, limited to the deck endpoints; the token is kept in the deck's flash. A revoked deck returns to the PIN screen.
@@ -12,6 +14,7 @@
 - `GhostDeck.Plugin.Template`: a commented, buildable skeleton and step-by-step guide for third-party plugin developers, plus a "Plugin development" section in the README.
 
 ### Security
+- The installer no longer writes a fixed API token, and an agent whose token is the one that was once published replaces it with a random one at start-up.
 - Requests from foreign web origins to the local API are rejected.
 - The API token is no longer written to `agent.log`.
 

@@ -56,13 +56,7 @@ try {
         }
     }
 
-    # 2) Safety net: if there is still no config, seed one with the token the firmware
-    #    hardcodes, so a fresh install still authenticates the deck.
-    if (-not (Test-Path (Join-Path $dataDir 'agent.config.json'))) {
-        $seed = @{ apiToken = '7163241b22894c13ea24980c9e681c8e' } | ConvertTo-Json -Compress
-        Set-Content -Path (Join-Path $dataDir 'agent.config.json') -Value $seed -Encoding UTF8
-        Log "seeded default agent.config.json with known apiToken"
-    }
+    # 2) No seeded config: the agent creates its own, with a random token.
 
     # 3) Drop the old elevated logon task.
     if (Get-ScheduledTask -TaskName $OldTask -ErrorAction SilentlyContinue) {

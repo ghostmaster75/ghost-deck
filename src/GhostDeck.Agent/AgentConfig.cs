@@ -40,6 +40,9 @@ public sealed class AgentConfig
         ["tile:demo_ping"] = new RouteActionConfig("log", "ping_from_sc01", null, true)
     };
 
+    /// <summary>Tokens that were once published (installer seed): never valid again.</summary>
+    private static readonly string[] KnownLeakedTokens = ["7163241b22894c13ea24980c9e681c8e"];
+
     public static AgentConfig LoadOrCreate(string baseDir)
     {
         var dataDir = DeckPaths.ResolveLocalDataDir(baseDir);
@@ -47,7 +50,16 @@ public sealed class AgentConfig
         if (File.Exists(path))
         {
             var existing = JsonSerializer.Deserialize<AgentConfig>(File.ReadAllText(path), JsonLineCodec.Options);
-            if (existing is not null) return existing;
+            if (existing is not null)
+            {
+                if (KnownLeakedTokens.Contains(existing.ApiToken, StringComparer.OrdinalIgnoreCase))
+                {
+                    existing.ApiToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+                    existing.Save(baseDir);
+                    Console.WriteLine("[ghost-deck] The API token was a publicly known one: replaced with a random token.");
+                }
+                return existing;
+            }
         }
 
         var created = new AgentConfig();

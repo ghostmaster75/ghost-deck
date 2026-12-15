@@ -5,7 +5,7 @@
 ; ----------------------------------------------------------------------------
 
 #define MyAppName      "GhostDeck"
-#define MyAppVersion   "1.0.0"
+#define MyAppVersion   "1.0.1"
 #define MyAppPublisher "GhostDeck"
 #define MyAppExeName   "GhostDeck.Agent.exe"
 #define DashboardUrl   "http://localhost:5189/"

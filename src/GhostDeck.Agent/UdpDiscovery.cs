@@ -9,7 +9,7 @@ namespace GhostDeck.Agent;
 /// UDP discovery listener: decks broadcast "GHOSTDECK_DISCOVER" on the LAN and
 /// get back the agent's reachable address, so the firmware never needs a
 /// hardcoded IP. A paired deck sends "GHOSTDECK_DISCOVER id nonce" and gets a
-/// proof instead of a token; the plain message still gets the legacy token. The reply is sent from the same socket that received
+/// proof; the plain message gets the address only (the token is never sent). The reply is sent from the same socket that received
 /// the broadcast, and the host IP is probed from that socket's local endpoint,
 /// so multi-homed PCs answer with the interface the deck actually reached.
 /// </summary>
@@ -91,7 +91,8 @@ public sealed class UdpDiscovery : IAsyncDisposable
             }
             else
             {
-                reply = new { type = "discover", host, port = _config.HttpPort, token = _config.ApiToken };
+                // a deck that is not paired learns where the agent is, never a token
+                reply = new { type = "discover", host, port = _config.HttpPort };
             }
             var payload = JsonSerializer.SerializeToUtf8Bytes(reply, reply.GetType());
 

@@ -221,7 +221,9 @@ Design the pages and tiles that appear on the device.
 
 - **Deck Page** — dropdown listing all pages. Use **`+ Page`** to add, **`Del`**
   to remove the current page, **`Save Layout`** to persist the current page to
-  the agent (the deck picks it up immediately).
+  the agent (the deck picks it up immediately). The **↑ / ↓** buttons next to the
+  dropdown reorder the pages: the deck shows them in this order (the status page
+  is always last).
 - **Stage (grid canvas)** — the live preview of the selected page, laid out on an
   8-column grid.
   - **Drag a card** to move it, or drop it on another card to **swap** them.

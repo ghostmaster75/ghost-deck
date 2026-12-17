@@ -559,6 +559,21 @@ public static class Program
                 return;
             }
 
+            if (req.HttpMethod == "POST" && path == "/api/layout/order")
+            {
+                var body = await ReadBodyAsync(req, ct).ConfigureAwait(false);
+                var order = JsonLineCodec.Decode<List<string>>(body);
+                if (order is null || !uiStore.ReorderPages(order))
+                {
+                    await WriteJsonAsync(res, 400, new { ok = false, error = "invalid page order" }, ct).ConfigureAwait(false);
+                    return;
+                }
+                // The deck rebuilds all pages from /api/pages on this message, so it picks up the new order.
+                await wsHub.BroadcastAsync(new { type = "manifest_updated", pageId = (string?)null, version = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString() }).ConfigureAwait(false);
+                await WriteJsonAsync(res, 200, new { ok = true, order }, ct).ConfigureAwait(false);
+                return;
+            }
+
             if (req.HttpMethod == "POST" && path == "/hw_input")
             {
                 var body = await ReadBodyAsync(req, ct).ConfigureAwait(false);

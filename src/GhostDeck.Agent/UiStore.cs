@@ -10,6 +10,8 @@ public sealed class UiStore
     private readonly ConcurrentDictionary<string, UiPageManifest> _manifests = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, object?>> _state = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _clientDeliveredVersions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> _order = new();          // page order as shown on the deck (the status page is appended by the firmware)
+    private readonly object _orderLock = new();
 
     public UiStore(string baseDir)
     {
@@ -31,6 +33,11 @@ public sealed class UiStore
                     {
                         _manifests[p.PageId] = p;
                         _state.GetOrAdd(p.PageId, _ => new ConcurrentDictionary<string, object?>());
+                    }
+                    lock (_orderLock)
+                    {
+                        _order.Clear();
+                        _order.AddRange(pages.Select(p => p.PageId));
                     }
                     return;
                 }
@@ -61,6 +68,7 @@ public sealed class UiStore
 
         _manifests[mainPage.PageId] = mainPage;
         _state[mainPage.PageId] = new ConcurrentDictionary<string, object?>();
+        _order.Add(mainPage.PageId);
         PersistLayout();
     }
 
@@ -73,12 +81,27 @@ public sealed class UiStore
         return keys;
     }
 
-    public void PersistLayout()
+    /// <summary>Pages in deck order; any manifest missing from the order list is appended (self-healing).</summary>
+    private List<UiPageManifest> OrderedPages()
     {
-        File.WriteAllText(_layoutFile, JsonSerializer.Serialize(_manifests.Values.ToList(), new JsonSerializerOptions(JsonLineCodec.Options) { WriteIndented = true }));
+        lock (_orderLock)
+        {
+            var known = new HashSet<string>(_order, StringComparer.OrdinalIgnoreCase);
+            foreach (var id in _manifests.Keys)
+                if (known.Add(id)) _order.Add(id);
+            var list = new List<UiPageManifest>(_order.Count);
+            foreach (var id in _order)
+                if (_manifests.TryGetValue(id, out var m)) list.Add(m);
+            return list;
+        }
     }
 
-    public IReadOnlyCollection<UiPageManifest> GetAllPages() => _manifests.Values.ToList();
+    public void PersistLayout()
+    {
+        File.WriteAllText(_layoutFile, JsonSerializer.Serialize(OrderedPages(), new JsonSerializerOptions(JsonLineCodec.Options) { WriteIndented = true }));
+    }
+
+    public IReadOnlyCollection<UiPageManifest> GetAllPages() => OrderedPages();
 
     /// <summary>Where the routes live (agent config): used to resolve route icons for the deck.</summary>
     public Func<IReadOnlyDictionary<string, RouteActionConfig>>? RoutesProvider { get; set; }
@@ -106,17 +129,17 @@ public sealed class UiStore
     public IReadOnlyCollection<UiPageManifest> GetPagesForDeck()
     {
         var routes = CurrentRoutes();
-        return _manifests.Values.Select(p => WithRouteIcons(p, routes)).ToList();
+        return OrderedPages().Select(p => WithRouteIcons(p, routes)).ToList();
     }
 
     /// <summary>New version for every page, so decks reload layouts after a route icon changed.</summary>
     public List<UiPageManifest> TouchAllVersions()
     {
         var next = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString();
-        foreach (var key in _manifests.Keys.ToList())
-            _manifests[key] = _manifests[key] with { Version = next };
+        foreach (var page in OrderedPages())
+            _manifests[page.PageId] = page with { Version = next };
         PersistLayout();
-        return _manifests.Values.ToList();
+        return OrderedPages();
     }
 
     public UiPageManifest SavePageManifest(UiPageManifest manifest)
@@ -125,6 +148,9 @@ public sealed class UiStore
         var updated = manifest with { Version = nextVersion };
         _manifests[updated.PageId] = updated;
         _state.GetOrAdd(updated.PageId, _ => new ConcurrentDictionary<string, object?>());
+        lock (_orderLock)
+            if (!_order.Any(id => string.Equals(id, updated.PageId, StringComparison.OrdinalIgnoreCase)))
+                _order.Add(updated.PageId);   // new pages go to the end
         PersistLayout();
         return updated;
     }
@@ -135,8 +161,35 @@ public sealed class UiStore
             return false;
         var removed = _manifests.TryRemove(pageId, out _);
         _state.TryRemove(pageId, out _);
-        if (removed) PersistLayout();
+        if (removed)
+        {
+            lock (_orderLock)
+                _order.RemoveAll(id => string.Equals(id, pageId, StringComparison.OrdinalIgnoreCase));
+            PersistLayout();
+        }
         return removed;
+    }
+
+    /// <summary>
+    /// Applies a new page order. The list must contain every known page exactly once;
+    /// the deck shows pages in this order and the firmware always appends the status page last.
+    /// </summary>
+    public bool ReorderPages(IReadOnlyList<string> orderedIds)
+    {
+        if (orderedIds is null || orderedIds.Count == 0) return false;
+        lock (_orderLock)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var id in orderedIds)
+            {
+                if (!_manifests.ContainsKey(id) || !seen.Add(id)) return false;
+            }
+            if (seen.Count != _manifests.Count) return false;   // must be the exact same set of pages
+            _order.Clear();
+            _order.AddRange(orderedIds);
+        }
+        PersistLayout();
+        return true;
     }
 
     public object GetSyncPayload(string clientId, string pageId, string? knownVersion)

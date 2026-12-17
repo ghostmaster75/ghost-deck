@@ -309,6 +309,8 @@
             <div>
               <label data-i18n="builder.page">Deck page</label>
               <select id="pageSelect" onchange="onPageChange()" style="width:220px"></select>
+              <button onclick="moveCurrentPage(-1)" data-i18n-title="builder.move_up" title="Move up" style="margin-left:6px">&#8593;</button>
+              <button onclick="moveCurrentPage(1)" data-i18n-title="builder.move_down" title="Move down">&#8595;</button>
             </div>
             <div class="toolbar" style="margin-top:14px">
               <button onclick="addNewPage()" data-i18n="builder.add_page">+ Page</button>
@@ -2284,6 +2286,29 @@
       updateInspectorHint();
       renderStage();
       toast(tr('msg.page_deleted'), 'ok');
+    }
+
+    // Reorder pages: the deck shows them in this order; the status page is always appended last by the firmware.
+    async function moveCurrentPage(dir) {
+      const idx = state.pages.findIndex(p => p.pageId === state.currentPageId);
+      const to = idx + dir;
+      if (idx < 0 || to < 0 || to >= state.pages.length) return;
+      const [p] = state.pages.splice(idx, 1);
+      state.pages.splice(to, 0, p);
+      const order = state.pages.map(x => x.pageId);
+      let ok = false;
+      try {
+        const resp = await fetch('/api/layout/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order) }).then(r => r.json());
+        ok = !!resp.ok;
+      } catch { ok = false; }
+      if (!ok) {
+        const [q] = state.pages.splice(to, 1);
+        state.pages.splice(idx, 0, q);
+        toast(tr('msg.page_order_error'), 'err');
+        return;
+      }
+      populateSelectors();
+      toast(tr('msg.page_moved'), 'ok');
     }
 
     function onPageChange() {

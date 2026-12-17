@@ -21,6 +21,10 @@
     <Content Include="Ui\index.html">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="Ui\lang\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
   </ItemGroup>
   <!--
     WORKAROUND (telemetry regression): the Telemetry plugin uses LibreHardwareMonitorLib

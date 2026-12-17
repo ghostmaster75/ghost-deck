@@ -247,23 +247,58 @@
     .pal-chip .sw { display: inline-flex; }
     .pal-chip .sw i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-left: -4px; border: 1px solid rgba(255,255,255,0.25); }
     .pal-chip .sw i:first-child { margin-left: 0; }
+  
+    /* ---- Languages tab ---- */
+    .lang-layout { display: grid; grid-template-columns: 330px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 960px) { .lang-layout { grid-template-columns: 1fr; } }
+    .lang-item { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; background: rgba(15, 23, 42, 0.5); }
+    .lang-item:hover { border-color: var(--border-strong); }
+    .lang-item.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .lang-item .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .lang-item .meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+    .lbadge { font-size: 10px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-left: 4px; white-space: nowrap; }
+    .lbadge.accent { color: var(--accent); border-color: var(--accent); }
+    .lbadge.warn { color: var(--warn); border-color: var(--warn); }
+    .lbar { height: 6px; border-radius: 6px; background: rgba(148, 163, 184, 0.18); overflow: hidden; }
+    .lbar > i { display: block; height: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .lang-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .lang-toolbar select, .lang-toolbar input { width: auto; }
+    .lang-toolbar input#lmSearch { flex: 1; min-width: 160px; }
+    .lang-sticky { position: sticky; top: 0; z-index: 5; background: var(--panel-solid); padding: 10px 0; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+    .lang-grp { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; margin-top: 12px; border-radius: 8px; background: rgba(56, 189, 248, 0.08); cursor: pointer; font-weight: 600; user-select: none; }
+    .lang-grp small { color: var(--muted); font-weight: 400; }
+    .lang-banner { font-size: 12px; color: var(--warn); background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+    .lang-row { display: grid; grid-template-columns: minmax(110px, 160px) 1fr 1.2fr 24px; gap: 10px; padding: 8px 6px; border-bottom: 1px solid var(--border); align-items: start; }
+    .lang-row.missing { background: rgba(245, 158, 11, 0.05); }
+    .lang-row.warn { background: rgba(248, 113, 113, 0.08); }
+    .lang-key { font-size: 11px; color: var(--muted); word-break: break-all; font-family: ui-monospace, Consolas, monospace; }
+    .lang-ref { font-size: 13px; color: #cbd5e1; white-space: pre-wrap; word-break: break-word; }
+    .lang-ref mark, .lang-row mark { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border-radius: 4px; padding: 0 3px; }
+    .lang-row textarea { width: 100%; resize: none; overflow: hidden; min-height: 34px; padding: 6px 8px; font: inherit; font-size: 13px; color: var(--text); background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border-strong); border-radius: 8px; box-sizing: border-box; }
+    .lang-row textarea:focus { outline: none; border-color: var(--accent); }
+    .lang-warn { font-size: 11px; color: var(--danger); margin-top: 3px; }
+    .lang-status { font-size: 15px; text-align: center; padding-top: 4px; }
+    .lang-fields { display: grid; grid-template-columns: 140px 1fr 1fr; gap: 10px; margin: 10px 0; }
+    @media (max-width: 760px) { .lang-fields { grid-template-columns: 1fr; } .lang-row { grid-template-columns: 1fr; } }
+    body.i18n-pending { visibility: hidden; }
   </style>
 </head>
-<body>
+<body class="i18n-pending">
   <div id="dragGhost"></div>
   <div id="toastWrap"></div>
 
   <header>
     <div class="brand">
       <h2>ghost-deck — WT32-SC01 LVGL Studio</h2>
-      <small>Deck Builder in tempo reale • Drag &amp; Drop di precisione • Swap / Spostamento automatico • LVGL Widgets</small>
+      <small data-i18n="app.subtitle">Real-time deck builder • Precision drag &amp; drop • Automatic swap / move • LVGL widgets</small>
     </div>
     <div class="tabs">
-      <button id="tabDashBtn" class="tab-btn active" onclick="switchTab('dash')">Deck Builder</button>
-      <button id="tabAppsBtn" class="tab-btn" onclick="switchTab('apps')">Installed Apps &amp; Icons</button>
-      <button id="tabSettingsBtn" class="tab-btn" onclick="switchTab('settings')">Settings (Knobs, Device, Routes)</button>
+      <button id="tabDashBtn" class="tab-btn active" onclick="switchTab('dash')" data-i18n="tab.builder">Deck Builder</button>
+      <button id="tabAppsBtn" class="tab-btn" onclick="switchTab('apps')" data-i18n="tab.apps">Installed apps &amp; icons</button>
+      <button id="tabSettingsBtn" class="tab-btn" onclick="switchTab('settings')" data-i18n="tab.settings">Settings (knobs, device, routes)</button>
+      <button id="tabLangBtn" class="tab-btn" onclick="switchTab('lang')" data-i18n="tab.languages">Languages</button>
     </div>
-    <div id="statusBadge" class="badge">Connecting...</div>
+    <div id="statusBadge" class="badge" data-i18n="app.connecting">Connecting…</div>
   </header>
 
   <div id="tabDash">
@@ -272,20 +307,20 @@
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap">
             <div>
-              <label>Deck Page</label>
+              <label data-i18n="builder.page">Deck page</label>
               <select id="pageSelect" onchange="onPageChange()" style="width:220px"></select>
             </div>
             <div class="toolbar" style="margin-top:14px">
-              <button onclick="addNewPage()">+ Page</button>
-              <button class="danger" onclick="deleteCurrentPage()">Del</button>
-              <button class="primary" onclick="saveCurrentLayout()">Save Layout</button>
+              <button onclick="addNewPage()" data-i18n="builder.add_page">+ Page</button>
+              <button class="danger" onclick="deleteCurrentPage()" data-i18n="common.delete">Delete</button>
+              <button class="primary" onclick="saveCurrentLayout()" data-i18n="builder.save_layout">Save layout</button>
             </div>
           </div>
 
           <div id="stage" class="lvgl-stage">
             <div id="dropIndicator" class="drop-indicator"></div>
           </div>
-          <small style="display:block;margin-top:8px;color:var(--muted)">Trascina una card per spostarla (o per scambiarla con un'altra) • Trascina l'angolo in basso a destra per ridimensionarla • Click su lv_btn per testare l'azione • Frecce ← ↑ → ↓ spostano il widget selezionato • Ctrl+Z / Ctrl+Y annulla e ripete.</small>
+          <small style="display:block;margin-top:8px;color:var(--muted)" data-i18n="builder.hint">Drag a card to move it (or swap it with another) • Drag the bottom-right corner to resize it • Click an lv_btn to test its action • Arrow keys ← ↑ → ↓ move the selected widget • Ctrl+Z / Ctrl+Y undo and redo.</small>
 
           <div id="knobsBar" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"></div>
         </div>
@@ -293,14 +328,14 @@
 
       <div>
         <div class="card">
-          <h3>Widget Inspector (LVGL)</h3>
-          <div id="noSelHint" class="hint">Nessun widget selezionato: clicca una card sul palco oppure crea un nuovo widget. <strong>Le modifiche ora sono in tempo reale</strong>, non serve premere Apply.</div>
+          <h3 data-i18n="inspector.title">Widget inspector (LVGL)</h3>
+          <div id="noSelHint" class="hint" data-i18n-html="inspector.no_selection">No widget selected: click a card on the stage or create a new widget. <strong>Changes apply in real time</strong>, no need to press Apply.</div>
 
-          <div class="section-sub" style="margin-top:0;border-top:none;padding-top:0">Identità</div>
+          <div class="section-sub" style="margin-top:0;border-top:none;padding-top:0" data-i18n="inspector.identity">Identity</div>
           <div class="row">
-            <div><label>Widget ID</label><input id="edId" oninput="onIdInput()" /></div>
+            <div><label data-i18n="inspector.widget_id">Widget ID</label><input id="edId" oninput="onIdInput()" /></div>
             <div>
-              <label>LVGL Widget</label>
+              <label data-i18n="inspector.lvgl_widget">LVGL widget</label>
               <select id="edKind" onchange="applyKindVisibility(); liveUpdate();">
                 <option value="lv_btn">lv_btn (Deck Key)</option>
                 <option value="lv_bar">lv_bar (Progress Bar)</option>
@@ -309,110 +344,110 @@
                 <option value="lv_led">lv_led (Status Indicator)</option>
               </select>
             </div>
-            <div><label>Header Label (vuoto = nascosto)</label><input id="edLabel" placeholder="Etichetta superiore" oninput="liveUpdate()" /></div>
+            <div><label data-i18n="inspector.header_label">Header label (empty = hidden)</label><input id="edLabel" placeholder="Top label" data-i18n-ph="inspector.header_ph" oninput="liveUpdate()" /></div>
           </div>
 
-          <div class="section-sub">Aspetto</div>
+          <div class="section-sub" data-i18n="inspector.appearance">Appearance</div>
           <div class="row">
-            <div><label>Colore SFondo</label><input id="edColor" type="color" value="#1e293b" oninput="liveUpdate()" /></div>
-            <div><label>Accent</label><input id="edAccentColor" type="color" value="#38bdf8" oninput="liveUpdate()" /></div>
+            <div><label data-i18n="inspector.bg_color">Background color</label><input id="edColor" type="color" value="#1e293b" oninput="liveUpdate()" /></div>
+            <div><label data-i18n="inspector.accent">Accent</label><input id="edAccentColor" type="color" value="#38bdf8" oninput="liveUpdate()" /></div>
             <div>
-              <label>Colore Testo</label>
+              <label data-i18n="inspector.text_color">Text color</label>
               <input id="edTextColor" type="color" value="#f8fafc" oninput="onTextColorInput()" />
               <label style="display:flex;align-items:center;gap:6px;margin-top:6px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:11px">
-                <input type="checkbox" id="edAutoContrast" checked style="width:auto;accent-color:var(--accent)" onchange="liveUpdate()" /> Auto-contrasto
+                <input type="checkbox" id="edAutoContrast" checked style="width:auto;accent-color:var(--accent)" onchange="liveUpdate()" /> <span data-i18n="inspector.auto_contrast">Auto contrast</span>
               </label>
             </div>
-            <div><label>Raggio (px)</label><input id="edRadius" type="number" min="0" max="40" value="10" oninput="liveUpdate()" /></div>
+            <div><label data-i18n="inspector.radius">Radius (px)</label><input id="edRadius" type="number" min="0" max="40" value="10" oninput="liveUpdate()" /></div>
           </div>
 
-          <div class="section-sub">Palette Semantica</div>
+          <div class="section-sub" data-i18n="inspector.palette">Semantic palette</div>
           <div class="pal-row" id="palRow"></div>
           <div class="toolbar">
-            <button onclick="applyPaletteToAll()">Applica a tutti i widget</button>
+            <button onclick="applyPaletteToAll()" data-i18n="inspector.apply_all">Apply to all widgets</button>
           </div>
 
-          <div class="section-sub">Testo &amp; Font</div>
+          <div class="section-sub" data-i18n="inspector.text_font">Text &amp; font</div>
           <div class="row">
-            <div id="btnCaptionWrap"><label>Testo / Caption</label><input id="edCaption" placeholder="es. MUTE MIC" oninput="liveUpdate()" /></div>
-            <div id="sensorSelectWrap" class="hidden"><label>Sensore</label><select id="edStateKey" onchange="onSensorChange(); liveUpdate();"></select></div>
-            <div id="sensorUnitWrap" class="hidden"><label>Unità</label><input id="edUnit" placeholder="% / °C / W / RPM" oninput="liveUpdate()" /></div>
-            <div><label>Dimensione Font (px)</label><input id="edFontSize" type="number" min="9" max="64" value="15" oninput="liveUpdate()" /></div>
+            <div id="btnCaptionWrap"><label data-i18n="inspector.caption">Text / caption</label><input id="edCaption" placeholder="e.g. MUTE MIC" data-i18n-ph="inspector.caption_ph" oninput="liveUpdate()" /></div>
+            <div id="sensorSelectWrap" class="hidden"><label data-i18n="common.sensor">Sensor</label><select id="edStateKey" onchange="onSensorChange(); liveUpdate();"></select></div>
+            <div id="sensorUnitWrap" class="hidden"><label data-i18n="inspector.unit">Unit</label><input id="edUnit" placeholder="% / °C / W / RPM" oninput="liveUpdate()" /></div>
+            <div><label data-i18n="inspector.font_size">Font size (px)</label><input id="edFontSize" type="number" min="9" max="64" value="15" oninput="liveUpdate()" /></div>
             <div>
-              <label>Testo X</label>
+              <label data-i18n="inspector.text_x">Text X</label>
               <select id="edTextAlignX" onchange="liveUpdate()">
-                <option value="left">Left</option>
-                <option value="center" selected>Center</option>
-                <option value="right">Right</option>
+                <option value="left" data-i18n="align.left">Left</option>
+                <option value="center" selected data-i18n="align.center">Center</option>
+                <option value="right" data-i18n="align.right">Right</option>
               </select>
             </div>
             <div>
-              <label>Testo Y</label>
+              <label data-i18n="inspector.text_y">Text Y</label>
               <select id="edTextAlignY" onchange="liveUpdate()">
-                <option value="top">Top</option>
-                <option value="center">Center</option>
-                <option value="bottom" selected>Bottom</option>
+                <option value="top" data-i18n="align.top">Top</option>
+                <option value="center" data-i18n="align.center">Center</option>
+                <option value="bottom" selected data-i18n="align.bottom">Bottom</option>
               </select>
             </div>
           </div>
 
           <div id="btnIconSection">
-            <div class="section-sub">Icona &amp; Azione</div>
+            <div class="section-sub" data-i18n="inspector.icon_action">Icon &amp; action</div>
             <div class="row">
               <div>
-                <label>Icona Preset</label>
+                <label data-i18n="inspector.icon_preset">Icon preset</label>
                 <select id="edIconKey" onchange="onIconKeyChange(); liveUpdate();">
-                  <option value="">(Nessuna / Custom)</option>
-                  <option value="play">Play / Pause</option>
-                  <option value="next">Next Track</option>
-                  <option value="mute">Mute Audio</option>
-                  <option value="bolt">Bolt / Trigger</option>
-                  <option value="app">App Window</option>
-                  <option value="terminal">Terminal / Shell</option>
+                  <option value="" data-i18n="inspector.icon_none">(None / custom)</option>
+                  <option value="play" data-i18n="preset.play">Play / Pause</option>
+                  <option value="next" data-i18n="preset.next">Next track</option>
+                  <option value="mute" data-i18n="preset.mute">Mute audio</option>
+                  <option value="bolt" data-i18n="preset.bolt">Bolt / trigger</option>
+                  <option value="app" data-i18n="preset.app">App window</option>
+                  <option value="terminal" data-i18n="preset.terminal">Terminal / shell</option>
                 </select>
               </div>
-              <div><label>Icona Size (px)</label><input id="edIconSize" type="number" min="14" max="96" value="32" oninput="liveUpdate()" /></div>
+              <div><label data-i18n="inspector.icon_size">Icon size (px)</label><input id="edIconSize" type="number" min="14" max="96" value="32" oninput="liveUpdate()" /></div>
               <div>
-                <label>Icona X</label>
+                <label data-i18n="inspector.icon_x">Icon X</label>
                 <select id="edIconAlignX" onchange="liveUpdate()">
-                  <option value="left">Left</option>
-                  <option value="center" selected>Center</option>
-                  <option value="right">Right</option>
+                  <option value="left" data-i18n="align.left">Left</option>
+                  <option value="center" selected data-i18n="align.center">Center</option>
+                  <option value="right" data-i18n="align.right">Right</option>
                 </select>
               </div>
               <div>
-                <label>Icona Y</label>
+                <label data-i18n="inspector.icon_y">Icon Y</label>
                 <select id="edIconAlignY" onchange="liveUpdate()">
-                  <option value="top">Top</option>
-                  <option value="center" selected>Center</option>
-                  <option value="bottom">Bottom</option>
+                  <option value="top" data-i18n="align.top">Top</option>
+                  <option value="center" selected data-i18n="align.center">Center</option>
+                  <option value="bottom" data-i18n="align.bottom">Bottom</option>
                 </select>
               </div>
             </div>
             <div class="row">
-              <div><label>Route Azione</label><select id="edRouteKey" onchange="liveUpdate()"></select></div>
+              <div><label data-i18n="inspector.route">Action route</label><select id="edRouteKey" onchange="liveUpdate()"></select></div>
             </div>
           </div>
 
           <div id="sensorRangeRow" class="row hidden">
-            <div><label>Min</label><input id="edMin" type="number" value="0" oninput="liveUpdate()" /></div>
-            <div><label>Max</label><input id="edMax" type="number" value="100" oninput="liveUpdate()" /></div>
+            <div><label data-i18n="inspector.min">Min</label><input id="edMin" type="number" value="0" oninput="liveUpdate()" /></div>
+            <div><label data-i18n="inspector.max">Max</label><input id="edMax" type="number" value="100" oninput="liveUpdate()" /></div>
           </div>
 
-          <div class="section-sub">Posizione &amp; Dimensione nella Griglia</div>
+          <div class="section-sub" data-i18n="inspector.grid">Grid position &amp; size</div>
           <div class="row">
-            <div><label>Col</label><input id="edCol" type="number" min="0" max="7" value="0" oninput="liveUpdate()" /></div>
-            <div><label>Row</label><input id="edRow" type="number" min="0" max="7" value="0" oninput="liveUpdate()" /></div>
-            <div><label>ColSpan</label><input id="edColSpan" type="number" min="1" max="4" value="1" oninput="liveUpdate()" /></div>
-            <div><label>RowSpan</label><input id="edRowSpan" type="number" min="1" max="3" value="1" oninput="liveUpdate()" /></div>
+            <div><label data-i18n="inspector.col">Column</label><input id="edCol" type="number" min="0" max="7" value="0" oninput="liveUpdate()" /></div>
+            <div><label data-i18n="inspector.row">Row</label><input id="edRow" type="number" min="0" max="7" value="0" oninput="liveUpdate()" /></div>
+            <div><label data-i18n="inspector.colspan">Column span</label><input id="edColSpan" type="number" min="1" max="4" value="1" oninput="liveUpdate()" /></div>
+            <div><label data-i18n="inspector.rowspan">Row span</label><input id="edRowSpan" type="number" min="1" max="3" value="1" oninput="liveUpdate()" /></div>
           </div>
 
           <div class="toolbar" style="margin-top:6px">
-            <button class="primary" onclick="newWidget()">+ New Widget</button>
-            <button onclick="duplicateSelectedWidget()">Duplica</button>
-            <button onclick="undoChange()" title="Annulla (Ctrl+Z)">↶ Undo</button>
-            <button onclick="redoChange()" title="Ripeti (Ctrl+Y)">↷ Redo</button>
-            <button class="danger" onclick="removeSelectedWidget()">Remove</button>
+            <button class="primary" onclick="newWidget()" data-i18n="inspector.new">+ New widget</button>
+            <button onclick="duplicateSelectedWidget()" data-i18n="common.duplicate">Duplicate</button>
+            <button onclick="undoChange()" title="Undo (Ctrl+Z)" data-i18n-title="common.undo_title" data-i18n="common.undo">↶ Undo</button>
+            <button onclick="redoChange()" title="Redo (Ctrl+Y)" data-i18n-title="common.redo_title" data-i18n="common.redo">↷ Redo</button>
+            <button class="danger" onclick="removeSelectedWidget()" data-i18n="common.remove">Remove</button>
           </div>
         </div>
       </div>
@@ -423,16 +458,16 @@
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap">
         <div>
-          <h3 style="margin:0">Scanned Installed Programs &amp; Extracted Icons</h3>
-          <small style="color:var(--muted)">Crea al volo un tasto <code>lv_btn</code> con lancio programma e icona estratta dall'eseguibile.</small>
+          <h3 style="margin:0" data-i18n="apps.title">Scanned installed programs &amp; extracted icons</h3>
+          <small style="color:var(--muted)" data-i18n-html="apps.hint">Quickly create an <code>lv_btn</code> key that launches a program, with the icon extracted from the executable.</small>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
-          <input id="appSearch" placeholder="Filter apps..." oninput="renderAppsTable()" style="width:200px" />
-          <button class="primary" onclick="rescanApps()">Rescan Programs</button>
+          <input id="appSearch" placeholder="Filter apps…" data-i18n-ph="apps.filter_ph" oninput="renderAppsTable()" style="width:200px" />
+          <button class="primary" onclick="rescanApps()" data-i18n="apps.rescan">Rescan programs</button>
         </div>
       </div>
       <table>
-        <thead><tr><th>Icon</th><th>Program</th><th>Executable</th><th>Action</th></tr></thead>
+        <thead><tr><th data-i18n="apps.col_icon">Icon</th><th data-i18n="apps.col_program">Program</th><th data-i18n="apps.col_exe">Executable</th><th data-i18n="apps.col_action">Action</th></tr></thead>
         <tbody id="appsTableBody"></tbody>
       </table>
     </div>
@@ -440,39 +475,39 @@
 
   <div id="tabSettings" class="hidden">
     <div class="card">
-      <h3 style="margin-top:0">Dispositivi associati</h3>
-      <button class="primary" onclick="startPairing()">Associa dispositivo</button>
+      <h3 style="margin-top:0" data-i18n="pair.title">Paired devices</h3>
+      <button class="primary" onclick="startPairing()" data-i18n="pair.start">Pair a device</button>
       <div id="pairPin" style="font-size:2rem;letter-spacing:.3em;margin-top:8px"></div>
       <div id="pairList" style="margin-top:8px"></div>
     </div>
     <div class="card">
-      <h3 style="margin-top:0">Sensori: abbinamento manuale</h3>
+      <h3 style="margin-top:0" data-i18n="sensors.title">Sensors: manual binding</h3>
       <div class="row">
-        <div><label>Chiave</label><select id="bindKey"></select></div>
-        <div><label>oppure nuova chiave</label><input id="bindCustom" placeholder="es. fan_radiatore_rpm" /></div>
-        <div><label>Sensore</label><select id="bindSensor"></select></div>
+        <div><label data-i18n="sensors.key">Key</label><select id="bindKey"></select></div>
+        <div><label data-i18n="sensors.new_key">or a new key</label><input id="bindCustom" placeholder="e.g. radiator_fan_rpm" data-i18n-ph="sensors.new_key_ph" /></div>
+        <div><label data-i18n="common.sensor">Sensor</label><select id="bindSensor"></select></div>
       </div>
-      <button class="primary" onclick="saveBinding()">Salva abbinamento</button>
+      <button class="primary" onclick="saveBinding()" data-i18n="sensors.save">Save binding</button>
       <div id="bindList" style="margin-top:8px;opacity:.8"></div>
     </div>
     <div class="studio-grid">
       <div>
         <div class="card">
-          <h3 style="margin-top:0">Physical Knobs (Off by default)</h3>
-          <div class="switch-row"><input type="checkbox" id="cfgKnobsEnabled" /><label for="cfgKnobsEnabled" style="margin:0;color:var(--text);font-size:13px">Enable Physical Knobs</label></div>
-          <div class="switch-row"><input type="checkbox" id="cfgKnob1Enabled" /><label for="cfgKnob1Enabled" style="margin:0;color:var(--text);font-size:13px">Enable Knob 1</label></div>
-          <div class="switch-row"><input type="checkbox" id="cfgKnob2Enabled" /><label for="cfgKnob2Enabled" style="margin:0;color:var(--text);font-size:13px">Enable Knob 2</label></div>
+          <h3 style="margin-top:0" data-i18n="knobs.title">Physical knobs (off by default)</h3>
+          <div class="switch-row"><input type="checkbox" id="cfgKnobsEnabled" /><label for="cfgKnobsEnabled" style="margin:0;color:var(--text);font-size:13px" data-i18n="knobs.enable">Enable physical knobs</label></div>
+          <div class="switch-row"><input type="checkbox" id="cfgKnob1Enabled" /><label for="cfgKnob1Enabled" style="margin:0;color:var(--text);font-size:13px" data-i18n="knobs.enable1">Enable knob 1</label></div>
+          <div class="switch-row"><input type="checkbox" id="cfgKnob2Enabled" /><label for="cfgKnob2Enabled" style="margin:0;color:var(--text);font-size:13px" data-i18n="knobs.enable2">Enable knob 2</label></div>
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0">Associate WT32-SC01 Device</h3>
+          <h3 style="margin-top:0" data-i18n="device.title">Associate WT32-SC01 device</h3>
           <div class="row">
-            <div><label>Device ID</label><input id="cfgDeviceId" /></div>
-            <div><label>Device Name</label><input id="cfgDeviceName" /></div>
+            <div><label data-i18n="device.id">Device ID</label><input id="cfgDeviceId" /></div>
+            <div><label data-i18n="device.name">Device name</label><input id="cfgDeviceName" /></div>
           </div>
           <div class="row">
             <div>
-              <label>Transport</label>
+              <label data-i18n="device.transport">Transport</label>
               <select id="cfgTransport">
                 <option value="auto">auto</option>
                 <option value="serial">serial</option>
@@ -480,12 +515,12 @@
                 <option value="http">http</option>
               </select>
             </div>
-            <div><label>Serial Port</label><select id="cfgSerialPort"></select></div>
-            <div><label>Baud</label><input id="cfgBaudRate" type="number" value="115200" /></div>
+            <div><label data-i18n="device.serial_port">Serial port</label><select id="cfgSerialPort"></select></div>
+            <div><label data-i18n="device.baud">Baud</label><input id="cfgBaudRate" type="number" value="115200" /></div>
           </div>
           <div class="row">
-            <div><label>Device IP</label><input id="cfgDeviceIp" /></div>
-            <div><label>Poll (ms)</label><input id="cfgPollMs" type="number" value="1000" /></div>
+            <div><label data-i18n="device.ip">Device IP</label><input id="cfgDeviceIp" /></div>
+            <div><label data-i18n="device.poll">Poll (ms)</label><input id="cfgPollMs" type="number" value="1000" /></div>
           </div>
         </div>
       </div>
@@ -493,29 +528,47 @@
       <div>
         <div class="card">
           <h3 style="margin-top:0;display:flex;align-items:center;justify-content:space-between">
-            Action Routes
-            <button class="primary" onclick="openRouteModal(null)">+ Aggiungi rotta</button>
+            <span data-i18n="routes.title">Action routes</span>
+            <button class="primary" onclick="openRouteModal(null)" data-i18n="routes.add">+ Add route</button>
           </h3>
           <table>
-            <thead><tr><th>On</th><th>Event Key</th><th>Kind</th><th>Target</th><th>Args</th><th>Azioni</th></tr></thead>
+            <thead><tr><th data-i18n="routes.col_on">On</th><th data-i18n="routes.col_key">Event key</th><th data-i18n="routes.col_kind">Kind</th><th data-i18n="routes.col_target">Target</th><th data-i18n="routes.col_args">Args</th><th data-i18n="routes.col_actions">Actions</th></tr></thead>
             <tbody id="routesTableBody"></tbody>
           </table>
           <div style="margin-top:12px;display:flex;justify-content:flex-end">
-            <button class="primary" onclick="saveSettings()">Save Settings</button>
+            <button class="primary" onclick="saveSettings()" data-i18n="settings.save">Save settings</button>
           </div>
         </div>
       </div>
     </div>
   </div>
 
+  <div id="tabLang" class="hidden">
+    <div class="lang-layout">
+      <div class="card">
+        <h3 style="margin-top:0" data-i18n="lang.title">Languages</h3>
+        <div class="mrow" style="margin-bottom:12px"><label data-i18n="lang.ui_language">Dashboard language</label>
+          <select id="uiLangSelect" onchange="useLanguage(this.value)"></select></div>
+        <div id="langList"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+          <button class="primary" onclick="newLanguage()" data-i18n="lang.new">+ New language</button>
+          <button onclick="document.getElementById('langImportFile').click()" data-i18n="lang.import">Import JSON…</button>
+          <input type="file" id="langImportFile" accept="application/json,.json" style="display:none" onchange="importLanguageFile(this)" />
+        </div>
+        <p class="hint" id="langHelp" style="margin-top:12px"></p>
+      </div>
+      <div class="card" id="langEditor"></div>
+    </div>
+  </div>
+
   <!-- Modal: aggiungi/modifica action route -->
   <div class="modal-overlay" id="routeModal">
     <div class="modal-box">
-      <h3 id="routeModalTitle">Nuova rotta</h3>
-      <div class="mrow"><label>Event Key (sorgente:azione)</label><input type="text" id="rmKey" placeholder="tile:la_mia_azione" />
-        <div class="hk-hint" style="margin-top:4px">La sorgente è libera, ma deve corrispondere a ciò che invia il dispositivo: per i tile del deck usa <b>tile</b>, per le manopole <b>knob_1</b> / <b>knob_2</b>. Il firmware invia "sorgente:azione" separati dai due punti.</div>
+      <h3 id="routeModalTitle" data-i18n="modal.route_new">New route</h3>
+      <div class="mrow"><label data-i18n="modal.event_key">Event key (source:action)</label><input type="text" id="rmKey" placeholder="tile:my_action" data-i18n-ph="modal.event_key_ph" oninput="updateRouteIconRow()" />
+        <div class="hk-hint" style="margin-top:4px" data-i18n-html="modal.event_key_hint">The source is free, but it must match what the device sends: for deck tiles use <b>tile</b>, for knobs <b>knob_1</b> / <b>knob_2</b>. The firmware sends "source:action" separated by a colon.</div>
       </div>
-      <div class="mrow"><label>Kind</label>
+      <div class="mrow"><label data-i18n="routes.col_kind">Kind</label>
         <select id="rmKind" onchange="onRouteKindChange()">
           <option value="volume">volume</option>
           <option value="media">media</option>
@@ -527,16 +580,29 @@
           <option value="telemetry_refresh">telemetry_refresh</option>
         </select>
       </div>
-      <div class="mrow"><label>Target</label>
+      <div class="mrow"><label data-i18n="routes.col_target">Target</label>
         <div style="display:flex;gap:8px">
           <input type="text" id="rmTarget" style="flex:1" />
-          <button id="rmRecordBtn" style="display:none" onclick="openHotkeyRecorder()">Registra tasti…</button>
+          <button id="rmRecordBtn" style="display:none" onclick="openHotkeyRecorder()" data-i18n="modal.record">Record keys…</button>
         </div>
       </div>
-      <div class="mrow"><label>Args (opzionale)</label><input type="text" id="rmArgs" /></div>
-      <div class="mrow"><label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:normal"><input type="checkbox" id="rmEnabled" checked style="width:auto" /> Rotta abilitata</label></div>
+      <div class="mrow"><label data-i18n="modal.args_optional">Args (optional)</label><input type="text" id="rmArgs" /></div>
+      <div class="mrow" id="rmIconRow"><label data-i18n="modal.icon_label">Button icon</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select id="rmIcon" style="flex:1" onchange="renderRouteIconPreview()"></select>
+          <span id="rmIconPreview" style="display:inline-flex;width:28px;height:28px;color:#38bdf8"></span>
+        </div>
+        <div style="margin-top:6px;display:flex;gap:8px;align-items:center">
+          <button type="button" onclick="document.getElementById('rmIconFile').click()" data-i18n="modal.upload">Upload an image…</button>
+          <input type="file" id="rmIconFile" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" style="display:none" onchange="onRouteIconFile(this)" />
+          <span id="rmIconMsg" class="hk-hint"></span>
+        </div>
+        <div class="hk-hint" style="margin-top:4px" data-i18n="modal.upload_hint">PNG, JPG, GIF, WebP or SVG, up to 2 MB and 4096 px per side. It is reduced to {size}×{size} (aspect ratio kept, transparent background).</div>
+        <div class="hk-hint" style="margin-top:4px" data-i18n-html="modal.icon_hint">Not for knobs (<b>knob_…</b>). It replaces the default bolt; if you already chose your own icon on the button, the button's icon wins.</div>
+      </div>
+      <div class="mrow"><label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:normal"><input type="checkbox" id="rmEnabled" checked style="width:auto" /> <span data-i18n="modal.enabled">Route enabled</span></label></div>
       <div class="modal-actions">
-        <button onclick="closeRouteModal()">Annulla</button>
+        <button onclick="closeRouteModal()" data-i18n="common.cancel">Cancel</button>
         <button class="primary" onclick="saveRouteModal()">OK</button>
       </div>
     </div>
@@ -545,17 +611,27 @@
   <!-- Modal: registrazione hotkey (cattura automatica tasti) -->
   <div class="modal-overlay" id="hotkeyModal">
     <div class="modal-box">
-      <h3>Registrazione hotkey</h3>
-      <div id="hkDisplay">Premi una combinazione…</div>
-      <p class="hk-hint">I tasti premuti vengono catturati automaticamente. I soli modificatori non bastano: serve anche un tasto principale.<br>Nota: le scorciatoie di Windows (es. Win+S) vengono gestite dal sistema operativo e possono interrompere la registrazione — il browser non può bloccarle.</p>
+      <h3 data-i18n="hotkey.title">Hotkey recording</h3>
+      <div id="hkDisplay" data-i18n="hotkey.prompt">Press a key combination…</div>
+      <p class="hk-hint" data-i18n-html="hotkey.hint">Pressed keys are captured automatically. Modifiers alone are not enough: a main key is also required.<br>Note: Windows shortcuts (e.g. Win+S) are handled by the operating system and may interrupt the recording — the browser cannot block them.</p>
       <div class="modal-actions">
-        <button onclick="closeHotkeyRecorder(false)">Annulla</button>
+        <button onclick="closeHotkeyRecorder(false)" data-i18n="common.cancel">Cancel</button>
         <button class="primary" id="hkOkBtn" disabled onclick="closeHotkeyRecorder(true)">OK</button>
       </div>
     </div>
   </div>
 
   <script>
+    // The icon a tile really shows: its own (if not the default bolt), else the one of its route.
+    function effectiveIcon(t) {
+      if (t.iconDataUri) return { dataUri: t.iconDataUri, key: null };
+      if (t.iconKey && t.iconKey !== 'bolt') return { dataUri: null, key: t.iconKey };
+      const r = t.routeKey && state.config && state.config.routes ? state.config.routes[t.routeKey] : null;
+      if (r && r.iconDataUri) return { dataUri: r.iconDataUri, key: null };
+      if (r && r.icon) return { dataUri: null, key: r.icon };
+      return { dataUri: null, key: t.iconKey || null };
+    }
+
     const SVG_ICONS = {
       play: (sz) => `<svg class="lv-svg-icon" style="width:${sz}px;height:${sz}px" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
       next: (sz) => `<svg class="lv-svg-icon" style="width:${sz}px;height:${sz}px" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>`,
@@ -607,28 +683,424 @@
       return 'center';
     }
 
+    // ======== i18n: texts come from JSON files (built-in in Ui\lang, user's in the data folder) ========
+    const I18N = { strings: {}, code: 'en', list: [], folder: '' };
+
+    function tr(key, vars) {
+      let s = I18N.strings[key];
+      if (s === undefined) s = key;
+      return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m)) : s;
+    }
+
+    // Translations are user files: only a few harmless tags are allowed in HTML texts.
+    function safeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/&lt;(\/?)(b|strong|code|i|em)&gt;/g, '<$1$2>').replace(/&lt;br\s*\/?&gt;/g, '<br>');
+    }
+
+    function applyI18n() {
+      document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = tr(e.dataset.i18n); });
+      document.querySelectorAll('[data-i18n-html]').forEach(e => { e.innerHTML = safeHtml(tr(e.dataset.i18nHtml)); });
+      document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = tr(e.dataset.i18nPh); });
+      document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = tr(e.dataset.i18nTitle); });
+      const hint = document.querySelector('[data-i18n="modal.upload_hint"]');
+      if (hint) hint.textContent = tr('modal.upload_hint', { size: ICON_SIZE });
+      document.documentElement.lang = I18N.code;
+    }
+
+    async function loadLanguage(code) {
+      const res = await fetch('/api/lang/' + encodeURIComponent(code) + '?merged=1').then(r => r.json());
+      if (!res.ok) return false;
+      I18N.strings = res.strings;
+      I18N.code = code;
+      return true;
+    }
+
+    async function initLanguage() {
+      const info = await fetch('/api/lang').then(r => r.json());
+      I18N.list = info.languages || [];
+      I18N.folder = info.folder || '';
+      const codes = I18N.list.map(l => l.code);
+      let code = state.config.language;
+      if (!code || !codes.includes(code)) {
+        code = codes.includes('en') ? 'en' : codes[0];
+        for (const l of (navigator.languages || [navigator.language || 'en'])) {
+          const base = String(l).toLowerCase();
+          const hit = codes.find(c => c.toLowerCase() === base) || codes.find(c => c === base.split('-')[0]);
+          if (hit) { code = hit; break; }
+        }
+      }
+      await loadLanguage(code);
+      applyI18n();
+    }
+
+    async function useLanguage(code) {
+      if (!lmConfirmLeave()) { fillLanguageSelect(); return; }
+      lmDirtyGuard = false;
+      await fetch('/api/language', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+      location.reload();
+    }
+
+    function palName(p) { return tr('palette.' + p.id); }
+
+    // ======== Languages tab: translation manager ========
+    const LM = {
+      code: '', isNew: false, name: '', author: '', own: {}, savedOwn: {}, savedSnapshot: '',
+      builtIn: false, custom: false, startFrom: '',
+      refCode: 'en', ref: {}, enKeys: [], enStrings: {}, filter: 'all', search: '', collapsed: new Set()
+    };
+    let lmDirtyGuard = true;
+    const LM_CODE_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
+    const lmEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const lmPh = s => new Set([...String(s).matchAll(/\{(\w+)\}/g)].map(m => m[1]));
+
+    function lmOwnFilled() {
+      const own = {};
+      for (const k of LM.enKeys) if ((LM.own[k] || '').trim()) own[k] = LM.own[k];
+      return own;
+    }
+    function lmSnapshot() { return JSON.stringify({ code: LM.code, name: LM.name, author: LM.author, own: lmOwnFilled() }); }
+    function lmDirty() { return (LM.code !== '' || LM.isNew) && lmSnapshot() !== LM.savedSnapshot; }
+    function lmConfirmLeave() { return !lmDirty() || confirm(tr('lang.confirm_discard')); }
+    window.addEventListener('beforeunload', e => { if (lmDirtyGuard && lmDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+    function lmWarnings(key) {
+      const text = LM.own[key] || '';
+      if (!text.trim()) return [];
+      const out = [];
+      const want = lmPh(LM.enStrings[key] || ''), have = lmPh(text);
+      const missing = [...want].filter(x => !have.has(x)), extra = [...have].filter(x => !want.has(x));
+      if (missing.length) out.push(tr('lang.warn_missing_ph', { list: missing.map(x => '{' + x + '}').join(' ') }));
+      if (extra.length) out.push(tr('lang.warn_extra_ph', { list: extra.map(x => '{' + x + '}').join(' ') }));
+      if (key.startsWith('deck.')) {
+        const bad = [...new Set([...text].filter(c => c !== '\n' && (c < ' ' || c > '~')))];
+        if (bad.length) out.push(tr('lang.warn_deck', { chars: bad.join(' ') }));
+      }
+      return out;
+    }
+
+    async function lmLoadEnglish() {
+      if (LM.enKeys.length) return;
+      const en = await fetch('/api/lang/en?builtin=1').then(r => r.json());
+      LM.enStrings = en.strings || {};
+      LM.enKeys = Object.keys(LM.enStrings);
+      LM.ref = LM.enStrings;
+    }
+
+    async function lmLoadRef(code) {
+      LM.refCode = code;
+      if (code === 'en') { LM.ref = LM.enStrings; return; }
+      const r = await fetch('/api/lang/' + encodeURIComponent(code) + '?merged=1').then(r => r.json());
+      LM.ref = r.strings || LM.enStrings;
+    }
+
+    function fillLanguageSelect() {
+      const sel = document.getElementById('uiLangSelect');
+      if (!sel) return;
+      sel.replaceChildren(...I18N.list.map(l => new Option(`${l.name} (${l.code})`, l.code)));
+      sel.value = I18N.code;
+    }
+
+    async function renderLangTab() {
+      await lmLoadEnglish();
+      const info = await fetch('/api/lang').then(r => r.json());
+      I18N.list = info.languages || [];
+      I18N.folder = info.folder || '';
+      fillLanguageSelect();
+      document.getElementById('langHelp').textContent = tr('lang.help', { folder: I18N.folder });
+      if (!LM.code && !LM.isNew) {
+        const first = I18N.list.find(l => l.code === I18N.code) || I18N.list[0];
+        if (first) { await selectLanguage(first.code, true); return; }
+      }
+      renderLangList();
+      renderLangEditor();
+    }
+
+    function renderLangList() {
+      document.getElementById('langList').innerHTML = I18N.list.map(l => {
+        const pct = l.total ? Math.round(l.translated * 100 / l.total) : 0;
+        const badges = [
+          l.builtIn ? `<span class="lbadge">${lmEsc(tr('lang.badge_builtin'))}</span>` : `<span class="lbadge accent">${lmEsc(tr('lang.badge_custom'))}</span>`,
+          l.modified ? `<span class="lbadge warn">${lmEsc(tr('lang.badge_modified'))}</span>` : '',
+          l.code === I18N.code ? `<span class="lbadge accent">${lmEsc(tr('lang.badge_active'))}</span>` : '',
+          l.deckIssues ? `<span class="lbadge warn">⚠ ${l.deckIssues}</span>` : ''
+        ].join('');
+        return `<div class="lang-item ${!LM.isNew && l.code === LM.code ? 'active' : ''}" onclick="selectLanguage('${l.code}')">
+          <div class="top"><strong>${lmEsc(l.name)}</strong><span>${badges}</span></div>
+          <div class="lbar"><i style="width:${pct}%"></i></div>
+          <div class="meta"><span>${lmEsc(l.code)}</span><span>${lmEsc(tr('lang.complete', { pct }))}${l.missing ? ' · ' + lmEsc(tr('lang.missing_n', { n: l.missing })) : ''}</span></div>
+        </div>`;
+      }).join('');
+    }
+
+    async function selectLanguage(code, force) {
+      if (!force && !lmConfirmLeave()) return;
+      await lmLoadEnglish();
+      const r = await fetch('/api/lang/' + encodeURIComponent(code)).then(r => r.json());
+      if (!r.ok) return;
+      Object.assign(LM, { code, isNew: false, name: r.name, author: r.author || '', own: { ...r.strings }, savedOwn: { ...r.strings },
+        builtIn: r.builtIn, custom: r.custom, startFrom: '', filter: 'all', search: '' });
+      LM.savedSnapshot = lmSnapshot();
+      await lmLoadRef(LM.refCode === code ? 'en' : LM.refCode);
+      renderLangList();
+      renderLangEditor();
+    }
+
+    async function newLanguage() {
+      if (!lmConfirmLeave()) return;
+      await lmLoadEnglish();
+      Object.assign(LM, { code: '', isNew: true, name: '', author: '', own: {}, savedOwn: {}, builtIn: false, custom: false, startFrom: '', filter: 'all', search: '' });
+      LM.savedSnapshot = lmSnapshot();
+      renderLangList();
+      renderLangEditor();
+    }
+
+    async function lmStartFrom(code) {
+      LM.startFrom = code;
+      LM.own = {};
+      if (code) {
+        const r = await fetch('/api/lang/' + encodeURIComponent(code)).then(r => r.json());
+        if (r.ok) LM.own = { ...r.strings };
+      }
+      renderLangEditor();
+    }
+
+    function lmRefreshDirty() {
+      const dirty = lmDirty();
+      const mark = document.getElementById('lmDirtyMark');
+      if (mark) mark.style.display = dirty ? '' : 'none';
+      const use = document.getElementById('lmUse');
+      if (use) { use.disabled = dirty || LM.isNew; use.title = dirty ? tr('lang.use_unsaved') : ''; }
+    }
+
+    function lmUpdateProgress() {
+      const done = LM.enKeys.filter(k => (LM.own[k] || '').trim()).length, total = LM.enKeys.length;
+      const txt = document.getElementById('lmProgressText'), bar = document.getElementById('lmProgressBar');
+      if (txt) txt.textContent = tr('lang.progress', { done, total });
+      if (bar) bar.style.width = (total ? Math.round(done * 100 / total) : 0) + '%';
+      lmRefreshDirty();
+    }
+
+    function renderLangEditor() {
+      const box = document.getElementById('langEditor');
+      if (!LM.code && !LM.isNew) { box.innerHTML = `<p class="hint">${lmEsc(tr('lang.empty'))}</p>`; return; }
+      const opt = (v, text, sel) => `<option value="${lmEsc(v)}" ${sel ? 'selected' : ''}>${lmEsc(text)}</option>`;
+      const refOptions = I18N.list.map(l => opt(l.code, l.name, l.code === LM.refCode)).join('');
+      const startOptions = opt('', tr('lang.start_empty'), !LM.startFrom) + I18N.list.map(l => opt(l.code, l.name, l.code === LM.startFrom)).join('');
+      const filters = [['all', 'lang.filter_all'], ['missing', 'lang.filter_missing'], ['warn', 'lang.filter_warn'], ['changed', 'lang.filter_changed'], ['deck', 'lang.filter_deck']]
+        .map(([v, k]) => opt(v, tr(k), LM.filter === v)).join('');
+      const title = LM.isNew ? tr('lang.new').replace(/^\+\s*/, '') : tr('lang.edit_title', { name: LM.name });
+      box.innerHTML = `
+        <div class="lang-sticky">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <h3 style="margin:0">${lmEsc(title)} <span id="lmDirtyMark" class="lbadge warn" style="display:none">${lmEsc(tr('lang.unsaved'))}</span></h3>
+            <div class="lang-toolbar">
+              <button id="lmUse" onclick="useLanguage(LM.code)">${lmEsc(tr('lang.use'))}</button>
+              <button onclick="exportLanguage()">${lmEsc(tr('lang.export'))}</button>
+              ${LM.builtIn && LM.custom ? `<button onclick="deleteLanguage()">${lmEsc(tr('lang.reset'))}</button>` : ''}
+              ${LM.custom && !LM.builtIn ? `<button class="danger" onclick="deleteLanguage()">${lmEsc(tr('lang.delete'))}</button>` : ''}
+              <button class="primary" onclick="saveLanguage()">${lmEsc(tr('lang.save'))}</button>
+            </div>
+          </div>
+          <div class="lbar" style="margin-top:10px"><i id="lmProgressBar" style="width:0%"></i></div>
+          <small id="lmProgressText" style="color:var(--muted)"></small>
+        </div>
+        <div class="lang-fields">
+          <div class="mrow"><label>${lmEsc(tr('lang.code'))}</label>
+            <input id="lmCode" maxlength="12" value="${lmEsc(LM.code)}" ${LM.isNew ? '' : 'readonly'} oninput="LM.code=this.value.trim(); lmRefreshDirty()" />
+            ${LM.isNew ? `<small class="hk-hint">${lmEsc(tr('lang.code_hint'))}</small>` : ''}</div>
+          <div class="mrow"><label>${lmEsc(tr('lang.native_name'))}</label>
+            <input id="lmName" maxlength="60" value="${lmEsc(LM.name)}" oninput="LM.name=this.value; lmRefreshDirty()" /></div>
+          <div class="mrow"><label>${lmEsc(tr('lang.author'))}</label>
+            <input id="lmAuthor" maxlength="80" value="${lmEsc(LM.author)}" oninput="LM.author=this.value; lmRefreshDirty()" /></div>
+        </div>
+        ${LM.isNew ? `<div class="mrow" style="max-width:340px"><label>${lmEsc(tr('lang.start_from'))}</label><select onchange="lmStartFrom(this.value)">${startOptions}</select></div>` : ''}
+        <div class="lang-toolbar" style="margin:10px 0">
+          <label style="display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:normal">${lmEsc(tr('lang.reference'))}
+            <select onchange="lmChangeRef(this.value)">${refOptions}</select></label>
+          <input id="lmSearch" style="flex:1;min-width:160px" placeholder="${lmEsc(tr('lang.search_ph'))}" value="${lmEsc(LM.search)}" oninput="LM.search=this.value; lmRenderRows()" />
+          <select onchange="LM.filter=this.value; lmRenderRows()">${filters}</select>
+          <button onclick="lmCopyReference()">${lmEsc(tr('lang.copy_ref'))}</button>
+        </div>
+        <div id="lmRows"></div>`;
+      lmRenderRows();
+      lmUpdateProgress();
+    }
+
+    async function lmChangeRef(code) { await lmLoadRef(code); lmRenderRows(); }
+
+    function lmCopyReference() {
+      for (const k of LM.enKeys) if (!(LM.own[k] || '').trim()) LM.own[k] = LM.ref[k] ?? LM.enStrings[k];
+      lmRenderRows();
+      lmUpdateProgress();
+    }
+
+    function lmMatches(k) {
+      const own = LM.own[k] || '';
+      if (LM.filter === 'missing' && own.trim()) return false;
+      if (LM.filter === 'warn' && !lmWarnings(k).length) return false;
+      if (LM.filter === 'changed' && (LM.savedOwn[k] || '') === own) return false;
+      if (LM.filter === 'deck' && !k.startsWith('deck.')) return false;
+      if (LM.search) {
+        const q = LM.search.toLowerCase();
+        if (!(k.toLowerCase().includes(q) || String(LM.ref[k] || '').toLowerCase().includes(q) || own.toLowerCase().includes(q))) return false;
+      }
+      return true;
+    }
+
+    function lmRowParts(k) {
+      const own = LM.own[k] || '';
+      const warns = lmWarnings(k);
+      const empty = !own.trim();
+      return { cls: empty ? 'missing' : (warns.length ? 'warn' : ''), warn: warns.map(lmEsc).join('<br>'),
+        icon: empty ? '<span style="color:var(--warn)">○</span>' : (warns.length ? '<span style="color:var(--danger)">⚠</span>' : '<span style="color:var(--ok)">✓</span>') };
+    }
+
+    function lmRowHtml(k) {
+      const p = lmRowParts(k);
+      const ref = lmEsc(LM.ref[k] ?? LM.enStrings[k]).replace(/\{(\w+)\}/g, '<mark>{$1}</mark>');
+      return `<div class="lang-row ${p.cls}" data-key="${k}">
+        <div class="lang-key">${k}</div><div class="lang-ref">${ref}</div>
+        <div><textarea rows="1" data-key="${k}" placeholder="${lmEsc(tr('lang.row_missing'))}" oninput="lmInput(this)">${lmEsc(LM.own[k] || '')}</textarea><div class="lang-warn">${p.warn}</div></div>
+        <div class="lang-status">${p.icon}</div></div>`;
+    }
+
+    function lmAutosize(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
+
+    function lmInput(ta) {
+      const k = ta.dataset.key;
+      LM.own[k] = ta.value;
+      const row = ta.closest('.lang-row'), p = lmRowParts(k);
+      row.className = 'lang-row ' + p.cls;
+      row.querySelector('.lang-warn').innerHTML = p.warn;
+      row.querySelector('.lang-status').innerHTML = p.icon;
+      lmAutosize(ta);
+      lmUpdateProgress();
+    }
+
+    function lmToggleGroup(prefix) {
+      if (LM.collapsed.has(prefix)) LM.collapsed.delete(prefix); else LM.collapsed.add(prefix);
+      lmRenderRows();
+    }
+
+    function lmRenderRows() {
+      const box = document.getElementById('lmRows');
+      if (!box) return;
+      const groups = [];
+      for (const k of LM.enKeys) {
+        const prefix = k.split('.')[0];
+        let g = groups.find(x => x.prefix === prefix);
+        if (!g) groups.push(g = { prefix, keys: [] });
+        g.keys.push(k);
+      }
+      let html = '', shown = 0;
+      for (const g of groups) {
+        const visible = g.keys.filter(lmMatches);
+        if (!visible.length) continue;
+        shown += visible.length;
+        const done = g.keys.filter(k => (LM.own[k] || '').trim()).length;
+        const label = I18N.strings['group.' + g.prefix] || g.prefix;
+        const collapsed = LM.collapsed.has(g.prefix);
+        html += `<div class="lang-grp" onclick="lmToggleGroup('${g.prefix}')"><span>${collapsed ? '▸' : '▾'} ${lmEsc(label)}</span><small>${done}/${g.keys.length}</small></div>`;
+        if (collapsed) continue;
+        if (g.prefix === 'deck') html += `<div class="lang-banner">${lmEsc(tr('lang.deck_banner'))}<br>${lmEsc(tr('lang.deck_unused'))}</div>`;
+        html += visible.map(lmRowHtml).join('');
+      }
+      box.innerHTML = html || `<p class="hint">${lmEsc(tr('lang.no_results'))}</p>`;
+      box.querySelectorAll('textarea').forEach(lmAutosize);
+    }
+
+    async function saveLanguage() {
+      const code = LM.code.trim();
+      if (!LM_CODE_RE.test(code)) { toast(tr('lang.err_code'), 'err'); return; }
+      if (!LM.name.trim()) { toast(tr('lang.err_name'), 'err'); return; }
+      if (LM.isNew && I18N.list.some(l => l.code.toLowerCase() === code.toLowerCase())) { toast(tr('lang.err_exists'), 'err'); return; }
+      const resp = await fetch('/api/lang/' + encodeURIComponent(code), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: LM.name.trim(), author: LM.author.trim(), strings: lmOwnFilled() }) });
+      const res = await resp.json().catch(() => ({}));
+      if (!resp.ok) { toast(tr('lang.save_error', { error: res.error || resp.status }), 'err', 5000); return; }
+      LM.code = code; LM.isNew = false; LM.custom = true; LM.savedOwn = { ...LM.own };
+      LM.name = LM.name.trim(); LM.author = LM.author.trim();
+      LM.savedSnapshot = lmSnapshot();
+      toast(tr(code === I18N.code ? 'lang.reload_after_save' : 'lang.saved'), 'ok', 4200);
+      await renderLangTab();
+    }
+
+    async function deleteLanguage() {
+      if (!confirm(tr('lang.confirm_delete', { name: LM.name }))) return;
+      const code = LM.code, restored = LM.builtIn;
+      await fetch('/api/lang/' + encodeURIComponent(code) + '/delete', { method: 'POST' });
+      LM.code = ''; LM.isNew = false; LM.savedSnapshot = '';
+      if (code === I18N.code && !restored) { lmDirtyGuard = false; location.reload(); return; }
+      await renderLangTab();
+      if (restored) await selectLanguage(code, true);
+    }
+
+    function exportLanguage() {
+      const blob = new Blob([JSON.stringify({ _meta: { code: LM.code, name: LM.name, author: LM.author }, strings: lmOwnFilled() }, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (LM.code || 'translation') + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    async function importLanguageFile(input) {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (!file || !lmConfirmLeave()) return;
+      try {
+        await lmLoadEnglish();
+        if (file.size > 600 * 1024) throw new Error('size');
+        const data = JSON.parse(await file.text());
+        const strings = data && typeof data.strings === 'object' && data.strings ? data.strings : data;
+        const own = {};
+        for (const [k, v] of Object.entries(strings)) if (typeof v === 'string' && LM.enStrings[k] !== undefined) own[k] = v;
+        if (!Object.keys(own).length) throw new Error('empty');
+        const meta = (data && data._meta) || {};
+        const code = String(meta.code || file.name.replace(/\.json$/i, '')).trim();
+        if (!LM_CODE_RE.test(code)) throw new Error('code');
+        const existing = I18N.list.find(l => l.code === code);
+        Object.assign(LM, { code, isNew: !existing, name: String(meta.name || (existing && existing.name) || code).slice(0, 60),
+          author: String(meta.author || '').slice(0, 80), own, savedOwn: {}, builtIn: !!(existing && existing.builtIn),
+          custom: !!(existing && existing.custom), startFrom: '', filter: 'all', search: '' });
+        LM.savedSnapshot = '';
+        renderLangList();
+        renderLangEditor();
+        toast(tr('lang.import_ok', { name: LM.name, n: Object.keys(own).length }), 'ok', 4200);
+      } catch (e) {
+        toast(tr('lang.import_err'), 'err');
+      }
+    }
+
     function switchTab(tab) {
       document.getElementById('tabDash').classList.toggle('hidden', tab !== 'dash');
       document.getElementById('tabApps').classList.toggle('hidden', tab !== 'apps');
       document.getElementById('tabSettings').classList.toggle('hidden', tab !== 'settings');
+      document.getElementById('tabLang').classList.toggle('hidden', tab !== 'lang');
       document.getElementById('tabDashBtn').classList.toggle('active', tab === 'dash');
       document.getElementById('tabAppsBtn').classList.toggle('active', tab === 'apps');
       document.getElementById('tabSettingsBtn').classList.toggle('active', tab === 'settings');
+      document.getElementById('tabLangBtn').classList.toggle('active', tab === 'lang');
+      if (tab === 'lang') renderLangTab();
     }
 
     async function init() {
+      setTimeout(() => document.body.classList.remove('i18n-pending'), 4000);   // never leave the page hidden
       const res = await fetch('/api/state').then(r => r.json());
       state.config = res.config;
       state.pages = res.pages || [];
       state.sensors = res.sensors || [];
       state.apps = res.apps || [];
+      await initLanguage();
+      document.body.classList.remove('i18n-pending');
       state.ports = res.availableSerialPorts || [];
       if (state.pages.length > 0) state.currentPageId = state.pages[0].pageId;
 
       const sync = await fetch(`/ui/sync?clientId=webui&pageId=${encodeURIComponent(state.currentPageId)}`).then(r => r.json());
       state.values = (sync.patch && sync.patch.values) || {};
 
-      state.status = `Helper: ${res.helperConnected ? 'OK' : 'OFF'} • Serial: ${res.serialActive} • Apps: ${state.apps.length}`;
+      state.status = tr('app.status', { helper: res.helperConnected ? 'OK' : 'OFF', serial: res.serialActive, apps: state.apps.length });
       renderStatus();
 
       populateSelectors();
@@ -655,11 +1127,11 @@
       const sSel = document.getElementById('edStateKey');
       const byCat = {};
       for (const s of state.sensors) {
-        const cat = s.category || 'Other';
+        const cat = s.category || tr('common.other');
         if (!byCat[cat]) byCat[cat] = [];
         byCat[cat].push(s);
       }
-      let sHtml = `<option value="">-- none --</option>`;
+      let sHtml = `<option value="">${tr('common.none_opt')}</option>`;
       for (const [cat, list] of Object.entries(byCat)) {
         sHtml += `<optgroup label="${cat}">` + list.map(s =>
           `<option value="${s.key}" data-unit="${s.unit}" data-min="${s.min}" data-max="${s.max}">${s.label} [${s.unit || 'raw'}]</option>`
@@ -672,14 +1144,14 @@
       const portSel = document.getElementById('cfgSerialPort');
       const curPort = (state.config && state.config.device && state.config.device.serialPort) || '';
       const allPorts = Array.from(new Set(['', curPort, ...state.ports]));
-      portSel.innerHTML = allPorts.map(p => `<option value="${p}" ${p===curPort?'selected':''}>${p || '(none)'}</option>`).join('');
+      portSel.innerHTML = allPorts.map(p => `<option value="${p}" ${p===curPort?'selected':''}>${p || tr('common.none_paren')}</option>`).join('');
     }
 
     function refreshRouteKeySelect() {
       const rSel = document.getElementById('edRouteKey');
       const cur = rSel.value;
       const rKeys = Object.keys((state.config && state.config.routes) || {});
-      rSel.innerHTML = `<option value="">-- none --</option>` + rKeys.map(k => `<option value="${k}">${k}</option>`).join('');
+      rSel.innerHTML = `<option value="">${tr('common.none_opt')}</option>` + rKeys.map(k => `<option value="${k}">${k}</option>`).join('');
       if (cur && rKeys.includes(cur)) rSel.value = cur;
     }
 
@@ -777,10 +1249,11 @@
         let textLayerHtml = '';
 
         if (t.kind === 'lv_btn') {
-          if (t.iconDataUri) {
-            iconLayerHtml = `<img class="lv-icon-img" style="width:${iconSize}px;height:${iconSize}px" src="${t.iconDataUri}" alt="" />`;
-          } else if (t.iconKey && SVG_ICONS[t.iconKey]) {
-            iconLayerHtml = `<span style="color:${accent}">${SVG_ICONS[t.iconKey](iconSize)}</span>`;
+          const ic = effectiveIcon(t);
+          if (ic.dataUri) {
+            iconLayerHtml = `<img class="lv-icon-img" style="width:${iconSize}px;height:${iconSize}px" src="${ic.dataUri}" alt="" />`;
+          } else if (ic.key && SVG_ICONS[ic.key]) {
+            iconLayerHtml = `<span style="color:${accent}">${SVG_ICONS[ic.key](iconSize)}</span>`;
           }
           const cap = (t.caption || '').trim();
           if (cap) {
@@ -811,7 +1284,7 @@
           ${headerHtml}
           <div class="lv-layer" style="${iconLayerStyle}">${iconLayerHtml}</div>
           <div class="lv-layer" style="${textLayerStyle}">${textLayerHtml}</div>
-          <div class="resize-handle" title="Trascina per ridimensionare">↘</div>
+          <div class="resize-handle" title="${tr('builder.resize_hint')}">↘</div>
         `;
 
         el.addEventListener('pointerdown', (e) => {
@@ -1127,7 +1600,7 @@
       const key = page.pageId;
       const stack = history.stacks[key] || [];
       const idx = (key in history.idx) ? history.idx[key] : -1;
-      if (idx <= 0) { toast('Niente da annullare.', 'info', 1600); return; }
+      if (idx <= 0) { toast(tr('msg.nothing_undo'), 'info', 1600); return; }
       history.idx[key] = idx - 1;
       restoreSnapshot(stack[idx - 1]);
     }
@@ -1139,7 +1612,7 @@
       const key = page.pageId;
       const stack = history.stacks[key] || [];
       const idx = (key in history.idx) ? history.idx[key] : -1;
-      if (idx >= stack.length - 1) { toast('Niente da ripetere.', 'info', 1600); return; }
+      if (idx >= stack.length - 1) { toast(tr('msg.nothing_redo'), 'info', 1600); return; }
       history.idx[key] = idx + 1;
       restoreSnapshot(stack[idx + 1]);
     }
@@ -1167,8 +1640,8 @@
     function renderPaletteRow() {
       const row = document.getElementById('palRow');
       row.innerHTML = PALETTES.map(p => `
-        <button class="pal-chip" onclick="applyPalette('${p.id}')" title="Applica al widget selezionato">
-          <span class="sw"><i style="background:${p.card}"></i><i style="background:${p.btn}"></i><i style="background:${p.accent}"></i></span>${p.name}
+        <button class="pal-chip" onclick="applyPalette('${p.id}')" title="${tr('palette.apply_selected')}">
+          <span class="sw"><i style="background:${p.card}"></i><i style="background:${p.btn}"></i><i style="background:${p.accent}"></i></span>${palName(p)}
         </button>`).join('');
     }
 
@@ -1194,7 +1667,7 @@
         page.tiles.forEach(x => paintTile(p, x));
         renderStage();
         pushHistory();
-        toast(`Nessun widget selezionato: palette "${p.name}" applicata a tutta la pagina.`, 'info');
+        toast(tr('msg.palette_page', { name: palName(p) }), 'info');
       }
     }
 
@@ -1202,22 +1675,22 @@
       const page = currentPage();
       if (!page) return;
       const p = PALETTES.find(x => x.id === lastPaletteId);
-      if (!p) { toast('Scegli prima una palette (clic su un chip).', 'info'); return; }
+      if (!p) { toast(tr('msg.pick_palette'), 'info'); return; }
       page.tiles.forEach(x => paintTile(p, x));
       if (state.selectedId) selectWidget(state.selectedId);
       renderStage();
       pushHistory();
-      toast(`Palette "${p.name}" applicata a tutti i widget della pagina.`, 'ok');
+      toast(tr('msg.palette_all', { name: palName(p) }), 'ok');
     }
 
     // ---- Duplica widget ----
     function duplicateSelectedWidget() {
       const page = currentPage();
-      if (!page || !state.selectedId) { toast('Seleziona un widget da duplicare.', 'info'); return; }
+      if (!page || !state.selectedId) { toast(tr('msg.select_to_duplicate'), 'info'); return; }
       const t = page.tiles.find(x => x.id === state.selectedId);
       if (!t) return;
       const slot = findFreeSlot(page);
-      if (!slot) { toast('Pagina piena: nessuna cella libera per il duplicato.', 'err', 4200); return; }
+      if (!slot) { toast(tr('msg.page_full_dup'), 'err', 4200); return; }
       const copy = JSON.parse(JSON.stringify(t));
       const base = t.id.replace(/_c\d+$/, '');
       let n = 1, nid = base + '_c' + n;
@@ -1230,7 +1703,7 @@
       selectWidget(nid);
       renderStage();
       pushHistory();
-      toast('Widget duplicato nella prima cella libera.', 'ok');
+      toast(tr('msg.widget_duplicated'), 'ok');
     }
 
     // ---- Tastiera: undo/redo + nudge con le frecce ----
@@ -1333,7 +1806,7 @@
       if (!page) return;
       const slot = findFreeSlot(page);
       if (!slot) {
-        toast('Pagina piena: nessuna cella libera. Rimuovi o sposta un widget, oppure crea una nuova pagina.', 'err', 4200);
+        toast(tr('msg.page_full'), 'err', 4200);
         return;
       }
       const id = 'w_' + Math.random().toString(36).slice(2, 6);
@@ -1369,7 +1842,7 @@
       selectWidget(id);
       renderStage();
       pushHistory();
-      toast('Widget creato nella prima cella libera — le modifiche ora sono in tempo reale.', 'info', 3800);
+      toast(tr('msg.widget_created'), 'info', 3800);
     }
 
     function removeSelectedWidget() {
@@ -1391,7 +1864,7 @@
           <td>${a.iconDataUri ? `<img src="${a.iconDataUri}" style="width:24px;height:24px;object-fit:contain" />` : SVG_ICONS.app(24)}</td>
           <td><strong>${a.name}</strong></td>
           <td><code style="font-size:11px">${a.executablePath}</code></td>
-          <td><button onclick='addAppButton(${JSON.stringify(a)})'>+ Add Deck Key</button></td>
+          <td><button onclick='addAppButton(${JSON.stringify(a)})'>${tr('apps.add_key')}</button></td>
         </tr>`).join('');
     }
 
@@ -1400,7 +1873,7 @@
       if (!page || !state.config) return;
       const slot = findFreeSlot(page);
       if (!slot) {
-        toast('Pagina piena: nessuna cella libera per il nuovo tasto.', 'err', 4200);
+        toast(tr('msg.page_full_key'), 'err', 4200);
         return;
       }
       const routeKey = `tile:launch_${app.id}`;
@@ -1441,7 +1914,7 @@
       renderStage();
       renderSettings();
       pushHistory();
-      toast(`Tasto "${app.name}" aggiunto nella prima cella libera.`, 'ok');
+      toast(tr('msg.key_added', { name: app.name }), 'ok');
     }
 
     function findFreeSlot(page) {
@@ -1461,7 +1934,7 @@
       if (resp.ok) {
         state.apps = resp.apps || [];
         renderAppsTable();
-        toast(`Scansionati ${state.apps.length} programmi.`, 'ok');
+        toast(tr('msg.scanned', { n: state.apps.length }), 'ok');
       }
     }
 
@@ -1469,12 +1942,12 @@
       const bar = document.getElementById('knobsBar');
       const k = (state.config && state.config.knobs) || {};
       if (!k.knobsEnabled) {
-        bar.innerHTML = `<small style="color:var(--muted)">Knobs disabilitati (case senza knob).</small>`;
+        bar.innerHTML = `<small style="color:var(--muted)">${tr('knobs.disabled')}</small>`;
         return;
       }
       let h = '';
-      if (k.knob1Enabled) h += `<button onclick="sendInput('knob_1','rotate',-2)">K1 −</button><button onclick="sendInput('knob_1','press',0)">K1 Click</button><button onclick="sendInput('knob_1','rotate',2)">K1 +</button>`;
-      if (k.knob2Enabled) h += `<button onclick="sendInput('knob_2','rotate',-1)">K2 −</button><button onclick="sendInput('knob_2','press',0)">K2 Click</button><button onclick="sendInput('knob_2','rotate',1)">K2 +</button>`;
+      if (k.knob1Enabled) h += `<button onclick="sendInput('knob_1','rotate',-2)">K1 −</button><button onclick="sendInput('knob_1','press',0)">K1 ${tr('knobs.click')}</button><button onclick="sendInput('knob_1','rotate',2)">K1 +</button>`;
+      if (k.knob2Enabled) h += `<button onclick="sendInput('knob_2','rotate',-1)">K2 −</button><button onclick="sendInput('knob_2','press',0)">K2 ${tr('knobs.click')}</button><button onclick="sendInput('knob_2','rotate',1)">K2 +</button>`;
       bar.innerHTML = h;
     }
 
@@ -1503,13 +1976,13 @@
         return `
         <tr>
           <td><input type="checkbox" data-rk="${k}" data-rf="enabled" ${r.enabled !== false ? 'checked' : ''} /></td>
-          <td><code style="font-size:11px">${k}</code></td>
+          <td>${r.iconDataUri ? `<img class="lv-icon-img" style="width:16px;height:16px;vertical-align:middle" src="${r.iconDataUri}" alt="" /> ` : `<span style="display:inline-flex;vertical-align:middle;color:#38bdf8">${(SVG_ICONS[r.icon] || SVG_ICONS.bolt)(16)}</span> `}<code style="font-size:11px">${k}</code></td>
           <td><input data-rk="${k}" data-rf="kind" value="${r.kind}" /></td>
           <td><input data-rk="${k}" data-rf="target" value="${r.target || ''}" /></td>
           <td><input data-rk="${k}" data-rf="args" value="${r.args || ''}" /></td>
           <td class="route-actions-cell">
-            <button onclick="openRouteModal('${esc}')">Modifica</button>
-            <button onclick="deleteRoute('${esc}')">Elimina</button>
+            <button onclick="openRouteModal('${esc}')">${tr('common.edit')}</button>
+            <button onclick="deleteRoute('${esc}')">${tr('common.delete')}</button>
           </td>
         </tr>`;
       }).join('');
@@ -1518,21 +1991,130 @@
     function openRouteModal(existingKey) {
       _editingRouteKey = existingKey;
       const r = existingKey ? (state.config.routes || {})[existingKey] : null;
-      document.getElementById('routeModalTitle').textContent = existingKey ? `Modifica rotta: ${existingKey}` : 'Nuova rotta';
+      document.getElementById('routeModalTitle').textContent = existingKey ? tr('modal.route_edit', { key: existingKey }) : tr('modal.route_new');
       document.getElementById('rmKey').value = existingKey || '';
       document.getElementById('rmKind').value = (r && r.kind) || 'hotkey';
       document.getElementById('rmTarget').value = (r && r.target) || '';
       document.getElementById('rmArgs').value = (r && r.args) || '';
       document.getElementById('rmEnabled').checked = r ? r.enabled !== false : true;
+      buildRouteIconOptions(r);
+      updateRouteIconRow();
       onRouteKindChange();
       document.getElementById('routeModal').classList.add('open');
       document.getElementById('rmKey').focus();
     }
 
+    const ICON_MAX_BYTES = 2 * 1024 * 1024, ICON_MAX_SIDE = 4096, ICON_SIZE = 64;
+    let routeIconUpload = null;   // BMP data URI of the image loaded in the open route window
+
+    // Any browser image -> the 64x64 32-bit BMP the deck decodes (same format as app icons).
+    function imageToBmpDataUri(img) {
+      const c = document.createElement('canvas');
+      c.width = c.height = ICON_SIZE;
+      const g = c.getContext('2d');
+      const scale = Math.min(ICON_SIZE / img.naturalWidth, ICON_SIZE / img.naturalHeight);
+      const w = Math.max(1, Math.round(img.naturalWidth * scale)), h = Math.max(1, Math.round(img.naturalHeight * scale));
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, Math.floor((ICON_SIZE - w) / 2), Math.floor((ICON_SIZE - h) / 2), w, h);
+      const rgba = g.getImageData(0, 0, ICON_SIZE, ICON_SIZE).data;
+      const pixels = ICON_SIZE * ICON_SIZE * 4;
+      const bmp = new Uint8Array(54 + pixels), v = new DataView(bmp.buffer);
+      bmp[0] = 0x42; bmp[1] = 0x4D;
+      v.setUint32(2, 54 + pixels, true); v.setUint32(10, 54, true); v.setUint32(14, 40, true);
+      v.setInt32(18, ICON_SIZE, true); v.setInt32(22, ICON_SIZE, true);
+      v.setUint16(26, 1, true); v.setUint16(28, 32, true); v.setUint32(34, pixels, true);
+      for (let y = 0; y < ICON_SIZE; y++) {                         // BMP rows are bottom-up
+        for (let x = 0; x < ICON_SIZE; x++) {
+          const s = ((ICON_SIZE - 1 - y) * ICON_SIZE + x) * 4, d = 54 + (y * ICON_SIZE + x) * 4;
+          bmp[d] = rgba[s + 2]; bmp[d + 1] = rgba[s + 1]; bmp[d + 2] = rgba[s]; bmp[d + 3] = rgba[s + 3];
+        }
+      }
+      let bin = '';
+      for (let i = 0; i < bmp.length; i += 0x8000) bin += String.fromCharCode.apply(null, bmp.subarray(i, i + 0x8000));
+      return 'data:image/bmp;base64,' + btoa(bin);
+    }
+
+    function onRouteIconFile(input) {
+      const msg = document.getElementById('rmIconMsg');
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      if (file.size > ICON_MAX_BYTES) { msg.textContent = tr('modal.err_file_size', { size: (file.size / 1048576).toFixed(1) }); return; }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        if (!img.naturalWidth || !img.naturalHeight) { msg.textContent = tr('modal.err_invalid'); return; }
+        if (img.naturalWidth > ICON_MAX_SIDE || img.naturalHeight > ICON_MAX_SIDE) {
+          msg.textContent = tr('modal.err_dimensions', { w: img.naturalWidth, h: img.naturalHeight, max: ICON_MAX_SIDE }); return;
+        }
+        routeIconUpload = imageToBmpDataUri(img);
+        const sel = document.getElementById('rmIcon');
+        if (![...sel.options].some(o => o.value === '__upload')) sel.insertBefore(new Option(tr('modal.uploaded_option'), '__upload'), sel.options[1]);
+        sel.value = '__upload';
+        msg.textContent = tr('modal.upload_ready', { name: file.name, size: ICON_SIZE });
+        renderRouteIconPreview();
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); msg.textContent = tr('modal.err_format'); };
+      img.src = url;
+    }
+
+    const ROUTE_ICON_PRESETS = ['play', 'next', 'mute', 'app', 'terminal'];
+
+    function buildRouteIconOptions(r) {
+      const sel = document.getElementById('rmIcon');
+      sel.replaceChildren(new Option(tr('modal.icon_default'), ''));
+      const apps = (state.apps || []).filter(a => a.iconDataUri);
+      const hasForeign = r && r.iconDataUri && !apps.some(a => a.iconDataUri === r.iconDataUri);
+      if (hasForeign) sel.appendChild(new Option(tr('modal.icon_current'), '__keep'));
+      ROUTE_ICON_PRESETS.forEach(k => sel.appendChild(new Option(k, 'preset:' + k)));
+      if (apps.length) {
+        const group = document.createElement('optgroup');
+        group.label = tr('modal.icon_from_app');
+        apps.forEach(a => group.appendChild(new Option(a.name, 'app:' + a.id)));
+        sel.appendChild(group);
+      }
+      let value = '';
+      if (r && r.iconDataUri) value = hasForeign ? '__keep' : 'app:' + apps.find(a => a.iconDataUri === r.iconDataUri).id;
+      else if (r && r.icon && r.icon !== 'bolt') value = 'preset:' + r.icon;
+      sel.value = value;
+      sel._current = r || null;
+      routeIconUpload = null;
+      document.getElementById('rmIconMsg').textContent = '';
+      renderRouteIconPreview();
+    }
+
+    function routeIconFromSelection() {
+      const sel = document.getElementById('rmIcon');
+      const v = sel.value;
+      if (v.startsWith('preset:')) return { icon: v.slice(7), iconDataUri: null };
+      if (v.startsWith('app:')) {
+        const app = (state.apps || []).find(a => a.id === v.slice(4));
+        return { icon: null, iconDataUri: app ? app.iconDataUri : null };
+      }
+      if (v === '__upload') return { icon: null, iconDataUri: routeIconUpload };
+      if (v === '__keep') return { icon: null, iconDataUri: sel._current ? sel._current.iconDataUri : null };
+      return { icon: null, iconDataUri: null };
+    }
+
+    function renderRouteIconPreview() {
+      const { icon, iconDataUri } = routeIconFromSelection();
+      const box = document.getElementById('rmIconPreview');
+      if (iconDataUri) box.innerHTML = `<img class="lv-icon-img" style="width:28px;height:28px" src="${iconDataUri}" alt="" />`;
+      else box.innerHTML = SVG_ICONS[icon || 'bolt'](28);
+    }
+
+    // knob routes have no tile: no icon
+    function isKnobRoute(key) { return key.trim().toLowerCase().startsWith('knob'); }
+
+    function updateRouteIconRow() {
+      document.getElementById('rmIconRow').style.display = isKnobRoute(document.getElementById('rmKey').value) ? 'none' : '';
+    }
+
     function onRouteKindChange() {
       const isHotkey = document.getElementById('rmKind').value === 'hotkey';
       document.getElementById('rmRecordBtn').style.display = isHotkey ? '' : 'none';
-      document.getElementById('rmTarget').placeholder = isHotkey ? 'es. CTRL+TAB (usa Registra tasti…)' : '';
+      document.getElementById('rmTarget').placeholder = isHotkey ? tr('modal.target_hotkey_ph') : '';
     }
 
     function closeRouteModal() {
@@ -1542,17 +2124,18 @@
 
     async function saveRouteModal() {
       const key = document.getElementById('rmKey').value.trim();
-      if (!key) { toast('Inserisci un Event Key.', 'err'); return; }
-      if (!key.includes(':')) { toast('Event Key non valido: formato sorgente:azione (es. tile:mia_azone).', 'err'); return; }
+      if (!key) { toast(tr('modal.enter_key'), 'err'); return; }
+      if (!key.includes(':')) { toast(tr('modal.bad_key'), 'err'); return; }
       if (!state.config.routes) state.config.routes = {};
       const oldKey = _editingRouteKey;
-      if (oldKey && oldKey !== key && state.config.routes[key] && !confirm(`La rotta "${key}" esiste già: sovrascriverla?`)) return;
+      if (oldKey && oldKey !== key && state.config.routes[key] && !confirm(tr('modal.confirm_overwrite', { key }))) return;
       if (oldKey && oldKey !== key) delete state.config.routes[oldKey];
       state.config.routes[key] = {
         kind: document.getElementById('rmKind').value,
         target: document.getElementById('rmTarget').value.trim() || null,
         args: document.getElementById('rmArgs').value.trim() || null,
-        enabled: document.getElementById('rmEnabled').checked
+        enabled: document.getElementById('rmEnabled').checked,
+        ...(isKnobRoute(key) ? { icon: null, iconDataUri: null } : routeIconFromSelection())
       };
       closeRouteModal();
       renderRoutesTable();
@@ -1561,7 +2144,7 @@
     }
 
     async function deleteRoute(key) {
-      if (!confirm(`Eliminare la rotta "${key}"?`)) return;
+      if (!confirm(tr('modal.confirm_delete', { key }))) return;
       delete state.config.routes[key];
       renderRoutesTable();
       refreshRouteKeySelect();
@@ -1655,21 +2238,21 @@
       });
       await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state.config) });
       renderKnobsBar();
-      toast('Settings salvati.', 'ok');
+      toast(tr('msg.settings_saved'), 'ok');
     }
 
     async function saveCurrentLayout() {
       const page = currentPage();
       if (!page) return;
       const resp = await fetch('/api/layout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(page) }).then(r => r.json());
-      if (resp.ok) toast('Layout salvato in ./data/layout.json', 'ok');
-      else toast('Errore nel salvataggio del layout.', 'err');
+      if (resp.ok) toast(tr('msg.layout_saved'), 'ok');
+      else toast(tr('msg.layout_error'), 'err');
     }
 
     async function addNewPage() {
-      const id = prompt('Page ID:');
+      const id = prompt(tr('msg.prompt_page_id'));
       if (!id) return;
-      const title = prompt('Title:', id) || id;
+      const title = prompt(tr('msg.prompt_title'), id) || id;
       const resp = await fetch('/api/layout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1683,14 +2266,14 @@
         updateInspectorHint();
         renderStage();
         pushHistory();
-        toast(`Pagina "${title}" creata.`, 'ok');
+        toast(tr('msg.page_created', { title }), 'ok');
       }
     }
 
     async function deleteCurrentPage() {
       const p = currentPage();
       if (!p || p.pageId === 'main') {
-        toast('La pagina "main" non può essere eliminata.', 'err');
+        toast(tr('msg.cannot_delete_main'), 'err');
         return;
       }
       await fetch('/api/layout/' + encodeURIComponent(p.pageId), { method: 'DELETE' });
@@ -1700,7 +2283,7 @@
       populateSelectors();
       updateInspectorHint();
       renderStage();
-      toast('Pagina eliminata.', 'ok');
+      toast(tr('msg.page_deleted'), 'ok');
     }
 
     function onPageChange() {
@@ -1733,24 +2316,24 @@
     function renderBindings(res) {
       const keys = (res.catalog || []).filter(s => s.sourceHint !== 'raw').map(s => [s.key, s.key]);
       fillOptions(document.getElementById('bindKey'), keys);
-      fillOptions(document.getElementById('bindSensor'), [['', '-- automatico --'],
+      fillOptions(document.getElementById('bindSensor'), [['', tr('sensors.auto')],
         ...(res.raw || []).map(r => [r.id, `${r.hardware} · ${r.name} [${r.type}] = ${r.value}`])]);
       document.getElementById('bindList').textContent =
-        Object.entries(res.bindings || {}).map(([k, v]) => `${k} → ${v}`).join(' | ') || 'Nessun abbinamento manuale';
+        Object.entries(res.bindings || {}).map(([k, v]) => `${k} → ${v}`).join(' | ') || tr('sensors.none');
     }
 
     async function saveBinding() {
       const key = document.getElementById('bindCustom').value.trim() || document.getElementById('bindKey').value;
       const sensorId = document.getElementById('bindSensor').value;
       const res = await fetch('/api/bindings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, sensorId }) });
-      if (!res.ok) alert('Chiave non valida: solo a-z, 0-9 e _');
+      if (!res.ok) alert(tr('sensors.bad_key'));
       await reloadCatalog();
     }
 
     function renderStatus() {
       const online = Number(state.values.sensor_service) === 1;
       document.getElementById('statusBadge').textContent =
-        `${state.status} • Sensori: ${online ? 'OK' : 'SERVIZIO NON RAGGIUNGIBILE'}`;
+        `${state.status} • ${online ? tr('app.sensors_ok') : tr('app.sensors_down')}`;
     }
 
     let pairTimer = null;
@@ -1759,7 +2342,7 @@
     async function refreshPairing() {
       const resp = await fetch('/api/pairing');
       if (!resp.ok) {
-        document.getElementById('pairList').textContent = 'Gestione disponibile solo dal PC dell’agent.';
+        document.getElementById('pairList').textContent = tr('pair.local_only');
         return;
       }
       const res = await resp.json();
@@ -1770,7 +2353,7 @@
         const text = document.createElement('span');
         text.textContent = `${d.name} · ${new Date(d.createdAt).toLocaleString()} `;
         const button = document.createElement('button');
-        button.textContent = 'Revoca';
+        button.textContent = tr('pair.revoke');
         button.onclick = async () => {
           await fetch('/api/pairing/revoke?id=' + encodeURIComponent(d.id), { method: 'POST' });
           await refreshPairing();
@@ -1778,7 +2361,7 @@
         row.append(text, button);
         return row;
       }));
-      if (!res.devices.length) list.textContent = 'Nessun dispositivo associato';
+      if (!res.devices.length) list.textContent = tr('pair.none');
       if (!res.secondsLeft && pairTimer) { clearInterval(pairTimer); pairTimer = null; pairPin = ''; }
     }
 

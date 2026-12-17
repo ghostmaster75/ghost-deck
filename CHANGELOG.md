@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+- Action routes can have an icon (a preset, the icon of an installed program, or an uploaded image: PNG, JPG, GIF, WebP or SVG, up to 2 MB and 4096 px, converted to 64×64) that replaces the default bolt on the deck button bound to the route. An icon chosen on the button itself wins. Not available for knob routes.
+- Dashboard translations: Italian, English, French, German and Spanish are included. The language follows the browser until you choose one in the new **Languages** tab.
+- Translation manager (Languages tab): edit any language in a table next to the English reference, with filters, search, progress, and warnings for lost `{placeholders}` and for characters the deck cannot draw. Create new languages (optionally starting from an existing one), import and export JSON files, restore a built-in language. Your own files are kept in `%LOCALAPPDATA%\GhostDeck\data\lang`.
+- `GET/POST /api/lang`, `/api/lang/{code}` and `/api/language` endpoints.
+- Texts for the deck screens are defined as `deck.*` keys (ASCII only for now) for a future firmware update.
+
 ## [1.0.1] - 2026-12-15
 
 ### Added

@@ -64,7 +64,11 @@ public sealed record RouteActionConfig(
     [property: JsonPropertyName("kind")] string Kind,
     [property: JsonPropertyName("target")] string Target,
     [property: JsonPropertyName("args")] string? Args = null,
-    [property: JsonPropertyName("enabled")] bool Enabled = true
+    [property: JsonPropertyName("enabled")] bool Enabled = true,
+    // Optional icon for the deck tile bound to this route (replaces the default bolt):
+    // a built-in preset name, or a BMP data URI (icon extracted from an installed app).
+    [property: JsonPropertyName("icon")] string? Icon = null,
+    [property: JsonPropertyName("iconDataUri")] string? IconDataUri = null
 );
 
 public sealed record KnobsConfig(

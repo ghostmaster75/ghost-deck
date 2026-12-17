@@ -19,6 +19,10 @@ public sealed class AgentConfig
     [JsonPropertyName("apiToken")]
     public string ApiToken { get; set; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
 
+    /// <summary>Dashboard language code; empty = follow the browser.</summary>
+    [JsonPropertyName("language")]
+    public string Language { get; set; } = "";
+
     [JsonPropertyName("knobs")]
     public KnobsConfig Knobs { get; set; } = new(false, false, false);
 

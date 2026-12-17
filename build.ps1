@@ -2,6 +2,11 @@ $ErrorActionPreference = "Stop"
 $OutDir = Join-Path $PSScriptRoot "installer\publish"
 if (Test-Path $OutDir) { Remove-Item $OutDir -Recurse -Force }
 
+# Never trust timestamps: files copied from a zip can look older than the last build and
+# MSBuild would then skip compiling them. Dropping obj\ forces a full compile (bin\ is kept).
+Get-ChildItem (Join-Path $PSScriptRoot "src"), (Join-Path $PSScriptRoot "plugins-src") -Recurse -Directory -Filter obj -ErrorAction SilentlyContinue |
+    Remove-Item -Recurse -Force
+
 # Agent, helper and sensor service share one self-contained folder (input of GhostDeck.iss).
 foreach ($project in "src\GhostDeck.Agent", "src\GhostDeck.Helper", "src\GhostDeck.Sensors") {
     dotnet publish (Join-Path $PSScriptRoot $project) -c Release -r win-x64 --self-contained -o $OutDir

@@ -38,6 +38,7 @@ public static class Program
         SetupFileLogging(baseDir);
         var config = AgentConfig.LoadOrCreate(baseDir);
         var uiStore = new UiStore(baseDir);
+        uiStore.RoutesProvider = () => config.Routes;
         _scannedApps = AppScanner.ScanInstalledApps();
 
         using var cts = new CancellationTokenSource();
@@ -50,6 +51,7 @@ public static class Program
 
         await using var wsHub = new WebSocketHub();
         var pairing = new PairingService(DeckPaths.ResolveLocalDataDir(baseDir));
+        var languages = new LanguageStore(baseDir, DeckPaths.ResolveLocalDataDir(baseDir));
         await using var plugins = new PluginHostManager(baseDir, bridge, uiStore, wsHub);
         await plugins.LoadAllAsync(cts.Token).ConfigureAwait(false);
 
@@ -92,7 +94,7 @@ public static class Program
             try { ctx = await listener.GetContextAsync().ConfigureAwait(false); }
             catch { break; }
 
-            _ = Task.Run(() => HandleHttpAsync(ctx, baseDir, config, uiStore, router, bridge, plugins, wsHub, serial, pairing, cts.Token), cts.Token);
+            _ = Task.Run(() => HandleHttpAsync(ctx, baseDir, config, uiStore, router, bridge, plugins, wsHub, serial, pairing, languages, cts.Token), cts.Token);
         }
 
         Console.WriteLine("[ghost-deck] Clean shutdown complete.");
@@ -141,6 +143,128 @@ public static class Program
         }
         return null;
     }
+
+    private sealed record LanguageBody(string? Name, string? Author, Dictionary<string, string>? Strings);
+
+    private static async Task HandleLanguageAsync(HttpListenerRequest req, HttpListenerResponse res, string path,
+        AgentConfig config, string baseDir, LanguageStore languages, CancellationToken ct)
+    {
+        if (req.HttpMethod == "GET" && path == "/api/lang")
+        {
+            await WriteJsonAsync(res, 200, new
+            {
+                ok = true,
+                current = config.Language,
+                folder = languages.UserFolder,
+                languages = languages.Codes().Where(c => languages.Get(c) is not null).Select(languages.Describe).ToList()
+            }, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (req.HttpMethod == "POST" && path == "/api/language")
+        {
+            var body = JsonLineCodec.Decode<Dictionary<string, string>>(await ReadBodyAsync(req, ct).ConfigureAwait(false));
+            var code = body?.GetValueOrDefault("code") ?? "";
+            var known = code == "" || languages.Get(code) is not null;
+            if (known) { config.Language = code; config.Save(baseDir); }
+            await WriteJsonAsync(res, known ? 200 : 400, new { ok = known }, ct).ConfigureAwait(false);
+            return;
+        }
+
+        var parts = path["/api/lang/".Length..].Split('/');
+        var langCode = parts[0];
+        if (!LanguageStore.IsValidCode(langCode))
+        {
+            await WriteJsonAsync(res, 400, new { ok = false, error = "invalid code" }, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (req.HttpMethod == "GET" && parts.Length == 1)
+        {
+            var lang = langCode == LanguageStore.Master && req.QueryString["builtin"] == "1" ? languages.English() : languages.Get(langCode);
+            if (lang is null) { await WriteJsonAsync(res, 404, new { ok = false, error = "not found" }, ct).ConfigureAwait(false); return; }
+            var merged = req.QueryString["merged"] == "1";
+            await WriteJsonAsync(res, 200, new
+            {
+                ok = true,
+                code = langCode,
+                name = lang.Name,
+                author = lang.Author,
+                builtIn = lang.BuiltIn,
+                custom = lang.Custom,
+                strings = merged ? languages.Merged(langCode) : new Dictionary<string, string>(lang.Strings),
+                deckIssues = languages.DeckIssues(lang)
+            }, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (req.HttpMethod == "POST" && parts.Length == 1)
+        {
+            if (req.ContentLength64 > 600 * 1024)
+            {
+                await WriteJsonAsync(res, 413, new { ok = false, error = "file too large" }, ct).ConfigureAwait(false);
+                return;
+            }
+            LanguageBody? body = null;
+            try { body = JsonLineCodec.Decode<LanguageBody>(await ReadBodyAsync(req, ct).ConfigureAwait(false)); }
+            catch (System.Text.Json.JsonException) { }
+            var error = body is null ? "invalid body" : languages.Save(langCode, body.Name, body.Author, body.Strings);
+            await WriteJsonAsync(res, error is null ? 200 : 400,
+                error is null ? new { ok = true, language = languages.Describe(langCode) } : (object)new { ok = false, error }, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (req.HttpMethod == "POST" && parts is [_, "delete"])
+        {
+            var removed = languages.Delete(langCode);
+            if (removed && config.Language == langCode && languages.Get(langCode) is null) { config.Language = ""; config.Save(baseDir); }
+            await WriteJsonAsync(res, removed ? 200 : 404, new { ok = removed }, ct).ConfigureAwait(false);
+            return;
+        }
+
+        await WriteJsonAsync(res, 404, new { ok = false, error = "unknown language endpoint" }, ct).ConfigureAwait(false);
+    }
+
+    private static readonly string[] RouteIconPresets = ["bolt", "play", "next", "mute", "app", "terminal"];
+
+    /// <summary>Only known presets and BMP data URIs of a sane size are kept.</summary>
+    private static RouteActionConfig SanitizeRouteIcon(RouteActionConfig r)
+    {
+        var icon = RouteIconPresets.Contains(r.Icon ?? "") ? r.Icon : null;
+        var uri = IsDeckIcon(r.IconDataUri) ? r.IconDataUri : null;
+        return r with { Icon = uri is null ? icon : null, IconDataUri = uri };
+    }
+
+    private const string BmpPrefix = "data:image/bmp;base64,";
+    private const int MaxIconSide = 64;
+
+    /// <summary>
+    /// The deck decodes the icon on its tiny heap without checking it: accept only a plain
+    /// 32-bit BMP, at most 64x64, whose size matches its header (64x64 = 16 KB).
+    /// </summary>
+    internal static bool IsDeckIcon(string? uri)
+    {
+        if (uri is null || !uri.StartsWith(BmpPrefix, StringComparison.Ordinal) || uri.Length > 30_000) return false;
+        byte[] bmp;
+        try { bmp = Convert.FromBase64String(uri[BmpPrefix.Length..]); }
+        catch (FormatException) { return false; }
+        if (bmp.Length < 54 || bmp[0] != (byte)'B' || bmp[1] != (byte)'M') return false;
+        var headerSize = BitConverter.ToUInt32(bmp, 14);
+        var width = BitConverter.ToInt32(bmp, 18);
+        var height = Math.Abs(BitConverter.ToInt32(bmp, 22));
+        var bpp = BitConverter.ToUInt16(bmp, 28);
+        var compression = BitConverter.ToUInt32(bmp, 30);
+        var offset = BitConverter.ToUInt32(bmp, 10);
+        return headerSize >= 40 && bpp == 32 && compression == 0
+            && width is >= 1 and <= MaxIconSide && height is >= 1 and <= MaxIconSide
+            && offset >= 54 && offset + (long)width * height * 4 <= bmp.Length;
+    }
+
+    /// <summary>Fingerprint of the icons only, to tell whether decks must reload their layout.</summary>
+    private static string RouteIcons(IReadOnlyDictionary<string, RouteActionConfig> routes) =>
+        string.Join("|", routes.Where(r => r.Value.Icon is not null || r.Value.IconDataUri is not null)
+            .OrderBy(r => r.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(r => $"{r.Key.ToLowerInvariant()}={r.Value.Icon}/{r.Value.IconDataUri?.GetHashCode()}"));
 
     private static bool IsForeignLocalRequest(HttpListenerRequest req)
     {
@@ -191,6 +315,7 @@ public static class Program
         WebSocketHub wsHub,
         SerialBridge serial,
         PairingService pairing,
+        LanguageStore languages,
         CancellationToken ct)
     {
         var req = ctx.Request;
@@ -317,7 +442,7 @@ public static class Program
 
             if (req.HttpMethod == "GET" && path == "/api/pages")
             {
-                await WriteJsonAsync(res, 200, new { ok = true, pages = uiStore.GetAllPages() }, ct).ConfigureAwait(false);
+                await WriteJsonAsync(res, 200, new { ok = true, pages = uiStore.GetPagesForDeck() }, ct).ConfigureAwait(false);
                 return;
             }
 
@@ -335,6 +460,12 @@ public static class Program
                     wsClients = wsHub.ConnectedCount,
                     helperConnected = bridge.IsConnected
                 }, ct).ConfigureAwait(false);
+                return;
+            }
+
+            if (path == "/api/lang" || path.StartsWith("/api/lang/", StringComparison.Ordinal) || path == "/api/language")
+            {
+                await HandleLanguageAsync(req, res, path, config, baseDir, languages, ct).ConfigureAwait(false);
                 return;
             }
 
@@ -392,10 +523,15 @@ public static class Program
                 }
                 config.Knobs = incoming.Knobs;
                 config.Device = incoming.Device;
-                config.Routes = new Dictionary<string, RouteActionConfig>(incoming.Routes, StringComparer.OrdinalIgnoreCase);
+                var cleaned = incoming.Routes.ToDictionary(r => r.Key, r => SanitizeRouteIcon(r.Value), StringComparer.OrdinalIgnoreCase);
+                var iconsChanged = RouteIcons(cleaned) != RouteIcons(config.Routes);
+                config.Routes = cleaned;
                 config.RequireTokenForRemote = incoming.RequireTokenForRemote;
                 config.Save(baseDir);
                 await wsHub.BroadcastAsync(new { type = "settings_updated", knobs = config.Knobs, device = config.Device }).ConfigureAwait(false);
+                if (iconsChanged)
+                    foreach (var page in uiStore.TouchAllVersions())
+                        await wsHub.BroadcastAsync(new { type = "manifest_updated", pageId = page.PageId, version = page.Version }).ConfigureAwait(false);
                 await WriteJsonAsync(res, 200, new { ok = true, config }, ct).ConfigureAwait(false);
                 return;
             }

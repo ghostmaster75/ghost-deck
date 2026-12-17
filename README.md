@@ -327,6 +327,31 @@ recording — the browser cannot block them.
 
 ---
 
+### Tab 4 — Languages
+
+The dashboard is available in Italian, English, French, German and Spanish. Until you pick a language it follows the browser (English if it is not available).
+
+**Using a language.** Choose it in *Dashboard language* (or select it in the list and press *Use this language*). The dashboard reloads.
+
+**Editing or creating a translation.** Select a language in the list, or press *+ New language* (you can start from an existing one). Each text is shown next to its English reference:
+
+- `{name}`-style placeholders are highlighted and must be kept: the editor warns when one is lost or unknown.
+- Texts you leave empty fall back to English, so a translation can be partial.
+- Filters show the missing texts, the ones with warnings, the ones you changed, and the deck screen texts.
+- *Save translation* writes a JSON file to `%LOCALAPPDATA%\GhostDeck\data\lang\<code>.json`. A file with the code of a built-in language replaces it (*Restore built-in* removes your copy). The built-in files are in `Ui\lang` next to the agent and are never modified.
+- *Export JSON* / *Import JSON…* move translations between PCs. A file you write by hand only needs this shape (the order of the keys does not matter):
+
+```json
+{
+  "_meta": { "code": "pt-BR", "name": "Português (Brasil)", "author": "you" },
+  "strings": { "tab.settings": "Configurações", "msg.scanned": "{n} programas escaneados." }
+}
+```
+
+HTML in a text is limited to `<b>`, `<strong>`, `<i>`, `<em>`, `<code>` and `<br>`; anything else is shown as plain text.
+
+**Deck screen texts (`deck.*`).** The deck draws text with the fonts compiled into its firmware, which currently contain only plain ASCII (no accents, Cyrillic, Greek or CJK). The editor warns when such a text contains other characters; the deck will then show the English text instead of empty boxes. The current firmware does not read these texts yet. The labels of your own deck tiles are not translated: they stay as you type them.
+
 ## Building from source
 
 ### Agent / helper / plugins

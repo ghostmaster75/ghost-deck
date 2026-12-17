@@ -80,6 +80,45 @@ public sealed class UiStore
 
     public IReadOnlyCollection<UiPageManifest> GetAllPages() => _manifests.Values.ToList();
 
+    /// <summary>Where the routes live (agent config): used to resolve route icons for the deck.</summary>
+    public Func<IReadOnlyDictionary<string, RouteActionConfig>>? RoutesProvider { get; set; }
+
+    /// <summary>
+    /// What the deck gets: a tile still showing the default bolt takes the icon chosen on its
+    /// route. The stored layout is not touched, so the editor still shows the tile as saved.
+    /// </summary>
+    public static UiPageManifest WithRouteIcons(UiPageManifest page, IReadOnlyDictionary<string, RouteActionConfig> routes) =>
+        page with { Tiles = page.Tiles.Select(t => WithRouteIcon(t, routes)).ToList() };
+
+    private static UiTileSpec WithRouteIcon(UiTileSpec t, IReadOnlyDictionary<string, RouteActionConfig> routes)
+    {
+        if (t.Kind != "lv_btn" || t.RouteKey is null || !routes.TryGetValue(t.RouteKey, out var route)) return t;
+        if (!string.IsNullOrEmpty(t.IconDataUri)) return t;                          // own icon wins
+        if (!string.IsNullOrEmpty(t.IconKey) && t.IconKey != "bolt") return t;       // own preset wins
+        if (!string.IsNullOrEmpty(route.IconDataUri)) return t with { IconDataUri = route.IconDataUri, IconKey = null };
+        if (!string.IsNullOrEmpty(route.Icon)) return t with { IconKey = route.Icon };
+        return t;
+    }
+
+    private IReadOnlyDictionary<string, RouteActionConfig> CurrentRoutes() =>
+        RoutesProvider?.Invoke() ?? new Dictionary<string, RouteActionConfig>();
+
+    public IReadOnlyCollection<UiPageManifest> GetPagesForDeck()
+    {
+        var routes = CurrentRoutes();
+        return _manifests.Values.Select(p => WithRouteIcons(p, routes)).ToList();
+    }
+
+    /// <summary>New version for every page, so decks reload layouts after a route icon changed.</summary>
+    public List<UiPageManifest> TouchAllVersions()
+    {
+        var next = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString();
+        foreach (var key in _manifests.Keys.ToList())
+            _manifests[key] = _manifests[key] with { Version = next };
+        PersistLayout();
+        return _manifests.Values.ToList();
+    }
+
     public UiPageManifest SavePageManifest(UiPageManifest manifest)
     {
         var nextVersion = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
@@ -119,6 +158,8 @@ public sealed class UiStore
             foreach (var key in values.Keys.Where(k => !used.Contains(k)).ToList())
                 values.Remove(key);
         }
+
+        if (clientId != "webui") manifest = WithRouteIcons(manifest, CurrentRoutes());
 
         if (alreadyDelivered)
         {

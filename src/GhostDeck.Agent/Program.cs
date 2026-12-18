@@ -562,7 +562,9 @@ public static class Program
             if (req.HttpMethod == "POST" && path == "/api/layout/order")
             {
                 var body = await ReadBodyAsync(req, ct).ConfigureAwait(false);
-                var order = JsonLineCodec.Decode<List<string>>(body);
+                List<string>? order = null;
+                try { order = JsonLineCodec.Decode<List<string>>(body); }
+                catch (System.Text.Json.JsonException) { }   // not a list of page ids: refused below, not a server error
                 if (order is null || !uiStore.ReorderPages(order))
                 {
                     await WriteJsonAsync(res, 400, new { ok = false, error = "invalid page order" }, ct).ConfigureAwait(false);

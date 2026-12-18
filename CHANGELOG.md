@@ -10,6 +10,9 @@
 - `GET/POST /api/lang`, `/api/lang/{code}` and `/api/language` endpoints.
 - Texts for the deck screens are defined as `deck.*` keys (ASCII only for now) for a future firmware update.
 
+### Fixed
+- `POST /api/layout/order` returns 400 with a clear error instead of 500 when the body is not a valid JSON list of page ids.
+
 ## [1.0.1] - 2026-12-15
 
 ### Added
